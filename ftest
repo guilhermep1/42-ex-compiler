@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# ftest - testa exercícios de C da 42 usando a SUA main, mesmo que o aluno
+#         não tenha deixado nenhuma (ou tenha deixado uma main descomentada).
+#
+# Uso: ./ftest <LISTA> <pasta_ou_url_git> [exNN ...] [opções]
+#   ./ftest C00 ~/correcao/fulano
+#   ./ftest C00 git@vogsphere.42sp.org.br:vogsphere/intra-uuid-... ex07
+#   ./ftest C00 ~/correcao/fulano ex07 --main minha_main.c
+# Veja ./ftest --help
+
+set -u
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CC="${CC:-cc}"
+CFLAGS="-Wall -Wextra -Werror"
+TIMEOUT_SECS="${FTEST_TIMEOUT:-5}"
+
+if [ -t 1 ]; then
+	R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; B=$'\033[34m'; D=$'\033[2m'; N=$'\033[0m'
+else
+	R=; G=; Y=; B=; D=; N=
+fi
+
+usage() {
+	cat <<EOF
+Uso: ./ftest <LISTA> <pasta_ou_url_git> [exNN ...] [opções]
+
+  LISTA              lista a testar (disponíveis: $(ls "$ROOT/lists" | tr '\n' ' '))
+  pasta_ou_url_git   pasta do aluno (que contém ex00/, ex01/...) ou URL git
+                     (o repositório é clonado numa pasta temporária)
+  exNN               testa só esses exercícios (padrão: todos da lista)
+
+Opções:
+  --main <arquivo.c> usa a SUA main no lugar da main padrão do tester.
+                     A saída do aluno é comparada com a da implementação de
+                     referência rodando com essa mesma main.
+  --show             mostra a saída do aluno mesmo quando o teste passa
+  --no-norm          não roda a norminette
+  -h, --help         mostra esta ajuda
+
+Variáveis: CC (padrão: cc), FTEST_TIMEOUT (segundos, padrão: 5)
+EOF
+}
+
+# ---------------------------------------------------------------- argumentos
+LIST=""; TARGET=""; EXS=(); CUSTOM_MAIN=""; SHOW=0; NORM=1
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-h|--help) usage; exit 0 ;;
+		--main) shift; CUSTOM_MAIN="${1:-}"; [ -z "$CUSTOM_MAIN" ] && { echo "--main precisa de um arquivo"; exit 2; } ;;
+		--show) SHOW=1 ;;
+		--no-norm) NORM=0 ;;
+		-*) echo "Opção desconhecida: $1"; usage; exit 2 ;;
+		*)
+			if [ -z "$LIST" ]; then LIST="$1"
+			elif [ -z "$TARGET" ]; then TARGET="$1"
+			else EXS+=("$1"); fi ;;
+	esac
+	shift
+done
+
+[ -z "$LIST" ] || [ -z "$TARGET" ] && { usage; exit 2; }
+LIST="$(echo "$LIST" | tr '[:lower:]' '[:upper:]')"
+LISTDIR="$ROOT/lists/$LIST"
+[ -d "$LISTDIR" ] || { echo "${R}Lista '$LIST' não existe em $ROOT/lists${N}"; exit 2; }
+
+if [ -n "$CUSTOM_MAIN" ]; then
+	[ -f "$CUSTOM_MAIN" ] || { echo "${R}Main '$CUSTOM_MAIN' não encontrada${N}"; exit 2; }
+	CUSTOM_MAIN="$(cd "$(dirname "$CUSTOM_MAIN")" && pwd)/$(basename "$CUSTOM_MAIN")"
+fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/ftest.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+# Pasta local ou URL git?
+if [ -d "$TARGET" ]; then
+	STUDENT="$(cd "$TARGET" && pwd)"
+else
+	echo "${B}Clonando $TARGET ...${N}"
+	git clone -q "$TARGET" "$WORK/repo" || { echo "${R}Não consegui clonar '$TARGET'${N}"; exit 2; }
+	STUDENT="$WORK/repo"
+fi
+
+if [ ${#EXS[@]} -eq 0 ]; then
+	for d in "$LISTDIR"/ex*/; do EXS+=("$(basename "$d")"); done
+fi
+
+# ------------------------------------------------------------------ helpers
+run_with_timeout() { # run_with_timeout <out> <bin>
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
+	elif command -v gtimeout >/dev/null 2>&1; then
+		gtimeout "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
+	else # macOS sem coreutils: perl sempre está lá
+		perl -e 'alarm shift; exec @ARGV or exit 127' "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
+	fi
+}
+
+describe_status() { # código de saída -> texto
+	case "$1" in
+		0) echo "ok" ;;
+		124|142) echo "TIMEOUT (${TIMEOUT_SECS}s) - loop infinito?" ;;
+		134) echo "ABORT (SIGABRT)" ;;
+		136) echo "FPE (divisão por zero?)" ;;
+		138) echo "BUS ERROR" ;;
+		139) echo "SEGFAULT" ;;
+		*) echo "saiu com código $1" ;;
+	esac
+}
+
+show_file() { # mostra arquivo no estilo cat -e, cortando linhas/qtd longas
+	cat -e "$1" | cut -c1-220 | head -n "${2:-25}" | sed 's/^/      /'
+	local n; n=$(wc -l < "$1" | tr -d ' ')
+	[ "$n" -gt "${2:-25}" ] && echo "      ${D}... ($n linhas no total)${N}"
+}
+
+# Símbolos externos usados pelo objeto que não estão na lista de permitidas
+forbidden_calls() { # forbidden_calls <obj> <permitidas...>
+	local obj="$1"; shift
+	local allowed=" $* "
+	nm -u "$obj" 2>/dev/null | awk '{print $NF}' | while read -r sym; do
+		[ "$(uname)" = "Darwin" ] && sym="${sym#_}"
+		case "$sym" in _*|"") continue ;; esac   # internos do compilador
+		case "$allowed" in *" $sym "*) ;; *) echo "$sym" ;; esac
+	done | sort -u | tr '\n' ' '
+}
+
+# ---------------------------------------------------------------- execução
+TOTAL=0; PASSED=0
+echo "${B}== Lista $LIST  |  aluno: $STUDENT${N}"
+[ -n "$CUSTOM_MAIN" ] && echo "${B}== main: $CUSTOM_MAIN${N}"
+HAS_NORM=0; command -v norminette >/dev/null 2>&1 && [ $NORM -eq 1 ] && HAS_NORM=1
+
+for EX in "${EXS[@]}"; do
+	CONF="$LISTDIR/$EX/config"
+	[ -f "$CONF" ] || { echo "${R}$EX: exercício não existe na lista $LIST${N}"; continue; }
+	FILE=""; ALLOWED=""
+	# shellcheck disable=SC1090
+	. "$CONF"
+	TOTAL=$((TOTAL + 1))
+	SRC="$STUDENT/$EX/$FILE"
+	OUT="$WORK/$EX"; mkdir -p "$OUT"
+	MAIN="${CUSTOM_MAIN:-$LISTDIR/$EX/main.c}"
+
+	echo
+	echo "${B}[$EX] $FILE${N}"
+
+	if [ ! -f "$SRC" ]; then
+		echo "  ${R}KO${N}  arquivo $EX/$FILE não encontrado"
+		extra=$(ls "$STUDENT/$EX" 2>/dev/null | tr '\n' ' ')
+		[ -n "$extra" ] && echo "      ${D}conteúdo de $EX/: $extra${N}"
+		continue
+	fi
+
+	others=$(ls -A "$STUDENT/$EX" | grep -vx "$FILE" | tr '\n' ' ')
+	[ -n "$others" ] && echo "  ${Y}!!${N}  arquivos extras em $EX/: $others"
+
+	if [ $HAS_NORM -eq 1 ]; then
+		if norminette "$SRC" > "$OUT/norm.txt" 2>&1; then
+			echo "  ${G}OK${N}  norminette"
+		else
+			echo "  ${R}KO${N}  norminette"
+			grep -v ": OK!" "$OUT/norm.txt" | sed 's/^/      /' | head -n 15
+		fi
+	fi
+
+	if grep -Eq '(^|[^A-Za-z0-9_])main[[:space:]]*\(' "$SRC" 2>/dev/null &&
+	   "$CC" -fpreprocessed -dD -E "$SRC" 2>/dev/null | grep -Eq '(^|[^A-Za-z0-9_])main[[:space:]]*\('; then
+		echo "  ${Y}!!${N}  o arquivo tem uma main ativa (ela será ignorada no teste)"
+	fi
+
+	# 1) Compila o arquivo do aluno sozinho, renomeando qualquer main dele.
+	if ! "$CC" $CFLAGS -Dmain=__ftest_student_main -c "$SRC" -o "$OUT/student.o" 2> "$OUT/cc.txt"; then
+		echo "  ${R}KO${N}  não compila com $CFLAGS"
+		sed 's/^/      /' "$OUT/cc.txt" | head -n 20
+		continue
+	fi
+	echo "  ${G}OK${N}  compila com $CFLAGS"
+
+	# 2) Funções proibidas
+	bad=$(forbidden_calls "$OUT/student.o" $ALLOWED)
+	if [ -n "$bad" ]; then
+		echo "  ${R}KO${N}  usa funções não permitidas: $bad ${D}(permitidas: $ALLOWED)${N}"
+	fi
+
+	# 3) Linka com a main
+	if ! "$CC" -Wall -Wextra "$MAIN" "$OUT/student.o" -o "$OUT/student" 2> "$OUT/link.txt"; then
+		echo "  ${R}KO${N}  erro ao compilar/linkar com a main"
+		sed 's/^/      /' "$OUT/link.txt" | head -n 20
+		continue
+	fi
+
+	# 4) Roda o aluno e a referência com a MESMA main
+	run_with_timeout "$OUT/got.txt" "$OUT/student"; st=$?
+	have_ref=0
+	if [ -f "$LISTDIR/$EX/ref.c" ] &&
+	   "$CC" -w "$MAIN" "$LISTDIR/$EX/ref.c" -o "$OUT/ref" 2>/dev/null; then
+		run_with_timeout "$OUT/exp.txt" "$OUT/ref"; have_ref=1
+	fi
+
+	if [ $st -ne 0 ]; then
+		echo "  ${R}KO${N}  execução: $(describe_status $st)"
+		echo "      ${D}saída até o erro (cat -e):${N}"; show_file "$OUT/got.txt" 10
+		continue
+	fi
+
+	if [ $have_ref -eq 0 ]; then
+		echo "  ${Y}??${N}  sem referência para comparar — saída do aluno (cat -e):"
+		show_file "$OUT/got.txt" 40
+		continue
+	fi
+
+	if cmp -s "$OUT/exp.txt" "$OUT/got.txt"; then
+		if [ -z "$bad" ]; then
+			echo "  ${G}OK${N}  saída idêntica à esperada"; PASSED=$((PASSED + 1))
+		else
+			echo "  ${G}OK${N}  saída idêntica à esperada ${D}(mas KO pelas funções proibidas)${N}"
+		fi
+		[ $SHOW -eq 1 ] && show_file "$OUT/got.txt" 40
+	else
+		echo "  ${R}KO${N}  saída diferente da esperada"
+		pos=$(cmp "$OUT/exp.txt" "$OUT/got.txt" 2>&1 | grep -oE '(byte|char) [0-9]+' | grep -oE '[0-9]+')
+		[ -n "$pos" ] && echo "      ${D}primeira diferença no byte $pos${N}"
+		echo "      ${G}esperado${N} (cat -e):"; show_file "$OUT/exp.txt" 15
+		echo "      ${R}recebido${N} (cat -e):"; show_file "$OUT/got.txt" 15
+	fi
+done
+
+echo
+if [ "$PASSED" -eq "$TOTAL" ]; then C=$G; else C=$R; fi
+echo "${C}== Resultado: $PASSED/$TOTAL exercícios OK${N}"
+[ "$PASSED" -eq "$TOTAL" ]
