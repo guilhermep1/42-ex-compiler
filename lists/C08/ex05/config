@@ -1,0 +1,3 @@
+FILE=ft_show_tab.c
+ALLOWED="write"
+PROVIDE="provided/ft_stock_str.h provided/ft_strs_to_tab.c"

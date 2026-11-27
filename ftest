@@ -11,15 +11,11 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CC="${CC:-cc}"
-CFLAGS="-Wall -Wextra -Werror"
-TIMEOUT_SECS="${FTEST_TIMEOUT:-5}"
-
-if [ -t 1 ]; then
-	R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; B=$'\033[34m'; D=$'\033[2m'; N=$'\033[0m'
-else
-	R=; G=; Y=; B=; D=; N=
-fi
+export CC="${CC:-cc}"
+export CFLAGS="-Wall -Wextra -Werror"
+# shellcheck source=lib/common.sh
+. "$ROOT/lib/common.sh"
+DEFAULT_TIMEOUT="$TIMEOUT_SECS"
 
 usage() {
 	cat <<EOF
@@ -31,9 +27,10 @@ Uso: ./ftest <LISTA> <pasta_ou_url_git> [exNN ...] [opções]
   exNN               testa só esses exercícios (padrão: todos da lista)
 
 Opções:
-  --main <arquivo.c> usa a SUA main no lugar da main padrão do tester.
-                     A saída do aluno é comparada com a da implementação de
-                     referência rodando com essa mesma main.
+  --main <arquivo.c> usa a SUA main no lugar da main padrão do tester
+                     (só para exercícios que são funções). A saída do aluno é
+                     comparada com a da implementação de referência rodando
+                     com essa mesma main.
   --show             mostra a saída do aluno mesmo quando o teste passa
   --no-norm          não roda a norminette
   -h, --help         mostra esta ajuda
@@ -85,165 +82,287 @@ if [ ${#EXS[@]} -eq 0 ]; then
 	for d in "$LISTDIR"/ex*/; do EXS+=("$(basename "$d")"); done
 fi
 
-# ------------------------------------------------------------------ helpers
-run_with_timeout() { # run_with_timeout <out> <bin>
-	if command -v timeout >/dev/null 2>&1; then
-		timeout "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
-	elif command -v gtimeout >/dev/null 2>&1; then
-		gtimeout "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
-	else # macOS sem coreutils: perl sempre está lá
-		perl -e 'alarm shift; exec @ARGV or exit 127' "$TIMEOUT_SECS" "$2" > "$1" 2>/dev/null
+HAS_NORM=0; command -v norminette >/dev/null 2>&1 && [ $NORM -eq 1 ] && HAS_NORM=1
+
+# ------------------------------------------------------------------ etapas
+
+# Roda os testes de um binário. Sem arquivo "tests" no exercício, roda uma
+# vez sem argumentos e grava a saída crua. Com "tests", cada linha é um
+# comando de shell em que $P é o programa; a saída de cada um é registrada.
+# run_tests <binário> <saída> <arquivo_stderr_do_aluno>  -> status de crash
+run_tests() {
+	local bin="$1" out="$2" errlog="$3" crash=0 line st run="$WORK/run"
+	: > "$out"; : > "$errlog"
+	if [ ! -f "$EXD/tests" ]; then
+		rm -rf "$run"; mkdir -p "$run"
+		[ -d "$EXD/files" ] && cp -R "$EXD/files/." "$run/"
+		cp "$bin" "$run/$BIN"
+		(cd "$run" && with_timeout "./$BIN" > "$out" 2> "$run/.err" < /dev/null); st=$?
+		cat "$run/.err" >> "$errlog"
+		if is_crash $st; then echo "$st" > "$out.crash"; fi
+		return 0
+	fi
+	while IFS= read -r line || [ -n "$line" ]; do
+		case "$line" in ''|'#'*) continue ;; esac
+		rm -rf "$run"; mkdir -p "$run"
+		[ -d "$EXD/files" ] && cp -R "$EXD/files/." "$run/"
+		cp "$bin" "$run/$BIN"
+		(cd "$run" && P="./$BIN" with_timeout sh -c "$line" > "$run/.out" 2> "$run/.err" < /dev/null); st=$?
+		shown="${line//\$P/./$BIN}"
+		{
+			printf '$ %s\n' "$shown"
+			cat "$run/.out"
+			if [ -s "$run/.out" ] && [ "$(tail -c 1 "$run/.out" | od -An -c | tr -d ' ')" != '\n' ]; then
+				printf '\n[sem \\n no final]\n'
+			fi
+			if [ -s "$run/.err" ]; then
+				if [ "$STDERR" = "loose" ]; then echo "[stderr: mensagem de erro]"
+				else sed 's/^/[stderr] /' "$run/.err"; fi
+			fi
+			if is_crash $st; then echo "[$(describe_status $st)]"; fi
+		} >> "$out"
+		if [ -s "$run/.err" ]; then
+			{ printf '$ %s\n' "$shown"; cat "$run/.err"; } >> "$errlog"
+		fi
+		if is_crash $st && [ $crash -eq 0 ]; then crash=$st; printf '%s\n%s\n' "$st" "$shown" > "$out.crash"; fi
+	done < "$EXD/tests"
+	return 0
+}
+
+# Compila os arquivos .c do aluno, a main e os arquivos fornecidos pelo tester.
+build_student() {
+	local f o objs=() inc=() prov_c=()
+	for f in $PROVIDE; do
+		case "$f" in
+			*.h) inc+=("-I$(cd "$EXD/$(dirname "$f")" && pwd)") ;;
+			*.c) prov_c+=("$EXD/$f") ;;
+		esac
+	done
+	inc+=("-I$SD")
+	SOBJS=()
+	if [ "$TYPE" = "prog" ] && [ "$BUILD" = "make" ]; then
+		rm -rf "$OUT/mk"; cp -R "$SD" "$OUT/mk"
+		if ! (cd "$OUT/mk" && make) > "$OUT/make.txt" 2>&1; then
+			ko "make falhou"; tail -n 20 "$OUT/make.txt" | indent; return 1
+		fi
+		if [ ! -x "$OUT/mk/$BIN" ]; then
+			ko "make não gerou o executável '$BIN'"; return 1
+		fi
+		ok "make gerou ./$BIN"
+		for f in -Wall -Wextra -Werror; do
+			grep -q -- "$f" "$OUT/make.txt" || grep -q -- "$f" "$OUT/mk/Makefile" ||
+				warn "não achei a flag $f no Makefile"
+		done
+		cp "$OUT/mk/$BIN" "$OUT/student"
+		SOBJS=("$OUT/student")
+		return 0
+	fi
+	for f in $FILE; do
+		case "$f" in *.c) ;; *) continue ;; esac
+		o="$OUT/$(basename "$f" .c).o"
+		if [ "$TYPE" = "prog" ]; then
+			"$CC" $CFLAGS "${inc[@]}" -c "$SD/$f" -o "$o" 2> "$OUT/cc.txt"
+		else
+			"$CC" $CFLAGS "${inc[@]}" -Dmain=__ftest_student_main -c "$SD/$f" -o "$o" 2> "$OUT/cc.txt"
+		fi
+		if [ $? -ne 0 ]; then
+			ko "$f não compila com $CFLAGS"; head -n 20 "$OUT/cc.txt" | indent; return 1
+		fi
+		objs+=("$o")
+	done
+	SOBJS=("${objs[@]+"${objs[@]}"}")
+	[ ${#objs[@]} -gt 0 ] && ok "compila com $CFLAGS"
+	if [ "$TYPE" = "prog" ]; then
+		"$CC" "${objs[@]}" -o "$OUT/student" 2> "$OUT/link.txt"
+	elif [ ${#objs[@]} -eq 0 ]; then
+		# Exercício só de header (.h): a main do teste precisa compilar com as flags.
+		"$CC" $CFLAGS -I"$ROOT/lib" "${inc[@]}" "$MAINF" "$ROOT/lib/unbuffered.c" \
+			"${prov_c[@]+"${prov_c[@]}"}" -o "$OUT/student" 2> "$OUT/link.txt" &&
+			ok "$FILE compila com a main do teste ($CFLAGS)"
+	else
+		"$CC" -Wall -Wextra -I"$ROOT/lib" "${inc[@]}" "$MAINF" "$ROOT/lib/unbuffered.c" \
+			"${prov_c[@]+"${prov_c[@]}"}" "${objs[@]+"${objs[@]}"}" -o "$OUT/student" 2> "$OUT/link.txt"
+	fi
+	if [ $? -ne 0 ]; then
+		ko "erro ao compilar/linkar com a main do teste"; head -n 20 "$OUT/link.txt" | indent; return 1
+	fi
+	return 0
+}
+
+# Compila a implementação de referência (ref.c, ref/*.c ou ref.sh).
+build_ref() {
+	local f srcs=() inc=()
+	rm -f "$OUT/ref"
+	if [ -f "$EXD/ref.sh" ]; then
+		cp "$EXD/ref.sh" "$OUT/ref"; chmod +x "$OUT/ref"; return 0
+	fi
+	for f in $PROVIDE; do
+		case "$f" in
+			*.h) inc+=("-I$(cd "$EXD/$(dirname "$f")" && pwd)") ;;
+			*.c) srcs+=("$EXD/$f") ;;
+		esac
+	done
+	[ -d "$EXD/ref" ] && inc+=("-I$EXD/ref")
+	[ -d "$LISTDIR/_shared" ] && inc+=("-I$LISTDIR/_shared")
+	if [ -f "$EXD/ref.c" ]; then srcs+=("$EXD/ref.c")
+	elif [ -d "$EXD/ref" ]; then for f in "$EXD"/ref/*.c; do [ -f "$f" ] && srcs+=("$f"); done
+	elif [ "$TYPE" = "prog" ]; then return 1
+	fi
+	if [ "$TYPE" = "prog" ]; then
+		"$CC" -w "${inc[@]+"${inc[@]}"}" "${srcs[@]}" -o "$OUT/ref" 2>/dev/null
+	else
+		"$CC" -w -I"$ROOT/lib" "${inc[@]+"${inc[@]}"}" "$MAINF" "$ROOT/lib/unbuffered.c" \
+			"${srcs[@]+"${srcs[@]}"}" -o "$OUT/ref" 2>/dev/null
 	fi
 }
 
-describe_status() { # código de saída -> texto
-	case "$1" in
-		0) echo "ok" ;;
-		124|142) echo "TIMEOUT (${TIMEOUT_SECS}s) - loop infinito?" ;;
-		134) echo "ABORT (SIGABRT)" ;;
-		136) echo "FPE (divisão por zero?)" ;;
-		138) echo "BUS ERROR" ;;
-		139) echo "SEGFAULT" ;;
-		*) echo "saiu com código $1" ;;
-	esac
-}
-
-show_file() { # mostra arquivo no estilo cat -e, cortando linhas/qtd longas
-	cat -e "$1" | cut -c1-220 | head -n "${2:-25}" | sed 's/^/      /'
-	local n; n=$(wc -l < "$1" | tr -d ' ')
-	[ "$n" -gt "${2:-25}" ] && echo "      ${D}... ($n linhas no total)${N}"
-}
-
-show_diff() { # mostra só as linhas diferentes (formato cat -e)
-	cat -e "$1" > "$1.e"; cat -e "$2" > "$2.e"
-	local total; total=$(diff "$1.e" "$2.e" | grep -c '^[<>]')
-	echo "      ${D}(linhas no formato cat -e: \$ = fim de linha)${N}"
-	diff "$1.e" "$2.e" | grep '^[<>]' | head -n 30 | cut -c1-220 | while IFS= read -r l; do
-		case "$l" in
-			"<"*) echo "      ${G}esperado:${N} ${l#< }" ;;
-			">"*) echo "      ${R}recebido:${N} ${l#> }" ;;
-		esac
-	done
-	[ "$total" -gt 30 ] && echo "      ${D}... ($total linhas diferentes no total)${N}"
-}
-
-# Símbolos externos usados pelo objeto que não estão na lista de permitidas
-forbidden_calls() { # forbidden_calls <obj> <permitidas...>
-	local obj="$1"; shift
-	local allowed=" $* "
-	nm -u "$obj" 2>/dev/null | awk '{print $NF}' | while read -r sym; do
-		[ "$(uname)" = "Darwin" ] && sym="${sym#_}"
-		case "$sym" in _*|"") continue ;; esac   # internos do compilador
-		case "$allowed" in *" $sym "*) ;; *) echo "$sym" ;; esac
-	done | sort -u | tr '\n' ' '
+# Regras clean / fclean / re do Makefile (exercícios com BUILD=make)
+check_make_rules() {
+	local d="$OUT/mk" bad=0
+	if (cd "$d" && make clean) > "$OUT/clean.txt" 2>&1; then
+		if [ -n "$(find "$d" -name '*.o' | head -n 1)" ]; then
+			ko "make clean não apagou os .o"; bad=1
+		else ok "make clean"; fi
+	else ko "make clean falhou"; bad=1; fi
+	if (cd "$d" && make fclean) > "$OUT/fclean.txt" 2>&1; then
+		if [ -e "$d/$BIN" ]; then ko "make fclean não apagou ./$BIN"; bad=1
+		else ok "make fclean"; fi
+	else ko "make fclean falhou"; bad=1; fi
+	if (cd "$d" && make) > /dev/null 2>&1 && [ -x "$d/$BIN" ]; then ok "make de novo depois do fclean"
+	else ko "make não funciona de novo depois do fclean"; bad=1; fi
+	return $bad
 }
 
 # ---------------------------------------------------------------- execução
 TOTAL=0; PASSED=0
 echo "${B}== Lista $LIST  |  aluno: $STUDENT${N}"
 [ -n "$CUSTOM_MAIN" ] && echo "${B}== main: $CUSTOM_MAIN${N}"
-HAS_NORM=0; command -v norminette >/dev/null 2>&1 && [ $NORM -eq 1 ] && HAS_NORM=1
 
 for EX in "${EXS[@]}"; do
-	CONF="$LISTDIR/$EX/config"
+	EXD="$LISTDIR/$EX"
+	CONF="$EXD/config"
 	[ -f "$CONF" ] || { echo "${R}$EX: exercício não existe na lista $LIST${N}"; continue; }
-	FILE=""; ALLOWED=""; FILTER=""
+	FILE=""; ALLOWED=""; FILTER=""; TYPE="func"; PROVIDE=""; BUILD="cc"; BIN="a.out"
+	STDERR="strict"; SHOW_STDERR=0; REQUIRES=""; EXTRA_OK=0; NORM_RULES="CheckForbiddenSourceHeader"; TITLE=""
+	TIMEOUT_SECS="$DEFAULT_TIMEOUT"; REQ_MISSING=""
 	# shellcheck disable=SC1090
 	. "$CONF"
+	export TIMEOUT_SECS
 	TOTAL=$((TOTAL + 1))
-	SRC="$STUDENT/$EX/$FILE"
+	SD="$STUDENT/$EX"
 	OUT="$WORK/$EX"; mkdir -p "$OUT"
-	MAIN="${CUSTOM_MAIN:-$LISTDIR/$EX/main.c}"
+	MAINF="${CUSTOM_MAIN:-$EXD/main.c}"
+	[ "$TYPE" != "func" ] && MAINF="$EXD/main.c"
 
 	echo
-	echo "${B}[$EX] $FILE${N}"
+	echo "${B}[$EX] ${TITLE:-$FILE}${N}"
 
-	if [ ! -f "$SRC" ]; then
-		echo "  ${R}KO${N}  arquivo $EX/$FILE não encontrado"
-		extra=$(ls "$STUDENT/$EX" 2>/dev/null | tr '\n' ' ')
-		[ -n "$extra" ] && echo "      ${D}conteúdo de $EX/: $extra${N}"
+	# 1) Arquivos de entrega
+	missing=""
+	for f in $FILE; do [ -f "$SD/$f" ] || missing="$missing $f"; done
+	if [ -n "$missing" ]; then
+		ko "arquivo(s) não encontrado(s) em $EX/:$missing"
+		[ -d "$SD" ] && extra=$(ls -A "$SD" | tr '\n' ' ') && [ -n "$extra" ] && info "conteúdo de $EX/: $extra"
 		continue
 	fi
+	if [ "$EXTRA_OK" != "1" ]; then
+		others=$(ls -A "$SD" | grep -vxF -f <(printf '%s\n' $FILE) | tr '\n' ' ')
+		[ -n "$others" ] && warn "arquivos extras em $EX/: $others"
+	fi
 
-	others=$(ls -A "$STUDENT/$EX" | grep -vx "$FILE" | tr '\n' ' ')
-	[ -n "$others" ] && echo "  ${Y}!!${N}  arquivos extras em $EX/: $others"
-
+	# 2) Norminette
 	if [ $HAS_NORM -eq 1 ]; then
-		if norminette -R CheckForbiddenSourceHeader "$SRC" > "$OUT/norm.txt" 2>&1; then
-			echo "  ${G}OK${N}  norminette"
+		nfiles=()
+		if [ "$EXTRA_OK" = "1" ]; then
+			while IFS= read -r f; do nfiles+=("$f"); done < <(find "$SD" -name '*.[ch]')
 		else
-			echo "  ${R}KO${N}  norminette"
-			grep -v ": OK!" "$OUT/norm.txt" | sed 's/^/      /' | head -n 15
+			for f in $FILE; do case "$f" in *.c|*.h) nfiles+=("$SD/$f") ;; esac; done
+		fi
+		if [ ${#nfiles[@]} -gt 0 ]; then
+			rules=(); for r in $NORM_RULES; do rules+=(-R "$r"); done
+			if norminette "${rules[@]}" "${nfiles[@]}" > "$OUT/norm.txt" 2>&1; then ok "norminette"
+			else ko "norminette"; grep -v ": OK!" "$OUT/norm.txt" | head -n 15 | indent; fi
 		fi
 	fi
 
-	if grep -Eq '(^|[^A-Za-z0-9_])main[[:space:]]*\(' "$SRC" 2>/dev/null &&
-	   "$CC" -fpreprocessed -dD -E "$SRC" 2>/dev/null | grep -Eq '(^|[^A-Za-z0-9_])main[[:space:]]*\('; then
-		echo "  ${Y}!!${N}  o arquivo tem uma main ativa (ela será ignorada no teste)"
-	fi
-
-	# 1) Compila o arquivo do aluno sozinho, renomeando qualquer main dele.
-	if ! "$CC" $CFLAGS -Dmain=__ftest_student_main -c "$SRC" -o "$OUT/student.o" 2> "$OUT/cc.txt"; then
-		echo "  ${R}KO${N}  não compila com $CFLAGS"
-		sed 's/^/      /' "$OUT/cc.txt" | head -n 20
-		continue
-	fi
-	echo "  ${G}OK${N}  compila com $CFLAGS"
-
-	# 2) Funções proibidas
-	bad=$(forbidden_calls "$OUT/student.o" $ALLOWED)
-	if [ -n "$bad" ]; then
-		echo "  ${R}KO${N}  usa funções não permitidas: $bad ${D}(permitidas: ${ALLOWED:-nenhuma})${N}"
-	fi
-
-	# 3) Linka com a main
-	if ! "$CC" -Wall -Wextra -I"$ROOT/lib" "$MAIN" "$ROOT/lib/unbuffered.c" "$OUT/student.o" -o "$OUT/student" 2> "$OUT/link.txt"; then
-		echo "  ${R}KO${N}  erro ao compilar/linkar com a main"
-		sed 's/^/      /' "$OUT/link.txt" | head -n 20
+	# 3) Exercícios com verificação própria (Makefile, script...)
+	if [ "$TYPE" = "custom" ]; then
+		if (export SD EXD OUT ROOT LISTDIR SHOW; bash "$EXD/check.sh"); then
+			PASSED=$((PASSED + 1))
+		fi
 		continue
 	fi
 
-	# 4) Roda o aluno e a referência com a MESMA main
-	run_with_timeout "$OUT/got.txt" "$OUT/student"; st=$?
-	have_ref=0
-	if [ -f "$LISTDIR/$EX/ref.c" ] &&
-	   "$CC" -w -I"$ROOT/lib" "$MAIN" "$ROOT/lib/unbuffered.c" "$LISTDIR/$EX/ref.c" -o "$OUT/ref" 2>/dev/null; then
-		run_with_timeout "$OUT/exp.txt" "$OUT/ref"; have_ref=1
-	fi
-
-	if [ $st -ne 0 ]; then
-		echo "  ${R}KO${N}  execução: $(describe_status $st)"
-		echo "      ${D}saída até o erro (cat -e):${N}"; show_file "$OUT/got.txt" 10
-		continue
-	fi
-
-	if [ $have_ref -eq 0 ]; then
-		echo "  ${Y}??${N}  sem referência para comparar — saída do aluno (cat -e):"
-		show_file "$OUT/got.txt" 40
-		continue
-	fi
-
-	# Saídas que variam a cada execução (ex.: endereços de memória) passam
-	# por um filtro definido no config do exercício.
-	if [ -n "$FILTER" ]; then
-		for f in exp got; do
-			"$LISTDIR/$EX/$FILTER" < "$OUT/$f.txt" > "$OUT/$f.f" && mv "$OUT/$f.f" "$OUT/$f.txt"
+	# 4) main esquecida no arquivo do aluno (só para funções)
+	if [ "$TYPE" = "func" ]; then
+		for f in $FILE; do
+			case "$f" in *.c) ;; *) continue ;; esac
+			if "$CC" -fpreprocessed -dD -E "$SD/$f" 2>/dev/null | grep -Eq '(^|[^A-Za-z0-9_])main[[:space:]]*\('; then
+				warn "$f tem uma main ativa (ela será ignorada no teste)"
+			fi
 		done
 	fi
 
-	if cmp -s "$OUT/exp.txt" "$OUT/got.txt"; then
-		if [ -z "$bad" ]; then
-			echo "  ${G}OK${N}  saída idêntica à esperada"; PASSED=$((PASSED + 1))
-		else
-			echo "  ${G}OK${N}  saída idêntica à esperada ${D}(mas KO pelas funções proibidas)${N}"
+	# 5) Compilação
+	build_student || continue
+	failed=0
+
+	# 6) Funções proibidas
+	if [ ${#SOBJS[@]} -gt 0 ]; then
+		bad=$(forbidden_calls "$ALLOWED" "${SOBJS[@]}")
+		if [ -n "$bad" ]; then
+			ko "usa funções não permitidas: $bad ${D}(permitidas: ${ALLOWED:-nenhuma})${N}"; failed=1
 		fi
-		[ $SHOW -eq 1 ] && show_file "$OUT/got.txt" 40
-	else
-		echo "  ${R}KO${N}  saída diferente da esperada"
-		pos=$(cmp "$OUT/exp.txt" "$OUT/got.txt" 2>&1 | grep -oE '(byte|char) [0-9]+' | grep -oE '[0-9]+')
-		[ -n "$pos" ] && echo "      ${D}primeira diferença no byte $pos${N}"
-		show_diff "$OUT/exp.txt" "$OUT/got.txt"
 	fi
+
+	# 7) Executa aluno e referência com os mesmos testes
+	rm -f "$OUT/got.txt.crash" "$OUT/exp.txt.crash"
+	run_tests "$OUT/student" "$OUT/got.txt" "$OUT/got.err"
+	have_ref=0
+	for req in $REQUIRES; do
+		command -v "$req" >/dev/null 2>&1 || { warn "o comando '$req' (usado como referência) não está instalado nesta máquina"; REQ_MISSING=1; }
+	done
+	if [ -z "${REQ_MISSING:-}" ] && build_ref; then
+		run_tests "$OUT/ref" "$OUT/exp.txt" "$OUT/exp.err"; have_ref=1
+	fi
+
+	if [ -f "$OUT/got.txt.crash" ]; then
+		st=$(head -n 1 "$OUT/got.txt.crash"); where=$(sed -n 2p "$OUT/got.txt.crash")
+		ko "execução: $(describe_status "$st")${where:+ em: $where}"; failed=1
+		if [ ! -f "$EXD/tests" ]; then
+			info "saída até o erro (cat -e):"; show_file "$OUT/got.txt" 10
+		fi
+	fi
+
+	if [ $have_ref -eq 0 ]; then
+		warn "sem referência para comparar — saída do aluno (cat -e):"
+		show_file "$OUT/got.txt" 40
+	else
+		if [ -n "$FILTER" ]; then
+			for f in exp got; do
+				"$EXD/$FILTER" < "$OUT/$f.txt" > "$OUT/$f.f" && mv "$OUT/$f.f" "$OUT/$f.txt"
+			done
+		fi
+		if cmp -s "$OUT/exp.txt" "$OUT/got.txt"; then
+			ok "saída idêntica à esperada"
+			[ $SHOW -eq 1 ] && show_file "$OUT/got.txt" 60
+		else
+			ko "saída diferente da esperada"; failed=1
+			pos=$(cmp "$OUT/exp.txt" "$OUT/got.txt" 2>&1 | grep -oE '(byte|char) [0-9]+' | grep -oE '[0-9]+')
+			[ -n "$pos" ] && info "primeira diferença no byte $pos"
+			show_diff "$OUT/exp.txt" "$OUT/got.txt"
+		fi
+		if [ "$STDERR" = "loose" ] && [ -s "$OUT/got.err" ] && { [ $SHOW -eq 1 ] || [ "$SHOW_STDERR" = "1" ]; }; then
+			info "mensagens de erro do aluno (stderr):"; head -n 20 "$OUT/got.err" | indent
+		fi
+	fi
+
+	# 8) Regras do Makefile
+	if [ "$TYPE" = "prog" ] && [ "$BUILD" = "make" ]; then
+		check_make_rules || failed=1
+	fi
+
+	[ $failed -eq 0 ] && PASSED=$((PASSED + 1))
 done
 
 echo

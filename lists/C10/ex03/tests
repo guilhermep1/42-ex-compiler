@@ -1,0 +1,10 @@
+$P -C arquivo.txt
+$P -C outro.txt
+$P -C vazio.txt
+$P -C binario.bin
+$P -C repetido.bin
+$P -C arquivo.txt outro.txt
+$P -C outro.txt vazio.txt binario.bin
+$P -C grande.txt
+$P -C nao_existe.txt
+$P -C nao_existe.txt outro.txt

@@ -1,0 +1,10 @@
+# erros vão para a saída de erro (stderr)
+$P
+$P arquivo.txt outro.txt
+$P arquivo.txt
+$P vazio.txt
+$P outro.txt
+$P grande.txt
+$P binario.bin
+$P nao_existe.txt
+$P .

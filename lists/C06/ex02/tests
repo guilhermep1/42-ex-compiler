@@ -1,0 +1,6 @@
+$P
+$P test1 test2 test3
+$P "um so argumento com espacos"
+$P a
+$P "" b ""
+$P 42 -42 +- '*' "\n"

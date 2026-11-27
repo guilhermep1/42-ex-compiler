@@ -1,0 +1,4 @@
+Ola, mundo!
+Este e um arquivo de teste da 42.
+	tab e espacos   
+ultima linha sem quebra

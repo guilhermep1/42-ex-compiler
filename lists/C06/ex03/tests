@@ -1,0 +1,7 @@
+$P
+$P a
+$P test3 test1 test2
+$P b a c B A C 1 0 _ '~'
+$P abc ab abcd a ""
+$P zebra Zebra zebra apple Apple "a b" "a"
+$P 42 4 420 41 -1 +1

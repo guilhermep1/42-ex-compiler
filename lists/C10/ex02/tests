@@ -1,0 +1,12 @@
+$P -c 5 arquivo.txt
+$P -c 1 outro.txt
+$P -c 0 arquivo.txt
+$P -c 100000 arquivo.txt
+$P -c 300 grande.txt
+$P -c 10 vazio.txt
+$P -c 7 binario.bin
+$P -c 8 arquivo.txt outro.txt
+$P -c 4 outro.txt vazio.txt arquivo.txt
+echo "lido da entrada padrao" | $P -c 7
+$P -c 3 nao_existe.txt
+$P -c 3 outro.txt nao_existe.txt arquivo.txt

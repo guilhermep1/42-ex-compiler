@@ -1,0 +1,11 @@
+$P arquivo.txt
+$P arquivo.txt outro.txt arquivo.txt
+$P vazio.txt
+$P grande.txt
+$P binario.bin
+echo "lido da entrada padrao" | $P
+printf 'linha1\nlinha2' | $P
+$P < outro.txt
+$P nao_existe.txt
+$P outro.txt nao_existe.txt arquivo.txt
+$P .

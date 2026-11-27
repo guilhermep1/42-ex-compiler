@@ -1,0 +1,9 @@
+TITLE="display_file (ft_display_file)"
+FILE=Makefile
+TYPE=prog
+BUILD=make
+BIN=ft_display_file
+EXTRA_OK=1
+ALLOWED="close open read write"
+STDERR=loose
+SHOW_STDERR=1

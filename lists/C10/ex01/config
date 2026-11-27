@@ -1,0 +1,9 @@
+TITLE="cat (ft_cat)"
+FILE=Makefile
+TYPE=prog
+BUILD=make
+BIN=ft_cat
+EXTRA_OK=1
+ALLOWED="close open read write strerror basename"
+STDERR=loose
+SHOW_STDERR=1

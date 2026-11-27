@@ -1,0 +1,10 @@
+TITLE="hexdump (ft_hexdump)"
+FILE=Makefile
+TYPE=prog
+BUILD=make
+BIN=ft_hexdump
+EXTRA_OK=1
+ALLOWED="close open read write malloc free strerror basename"
+STDERR=loose
+SHOW_STDERR=1
+REQUIRES=hexdump
