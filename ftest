@@ -114,6 +114,19 @@ show_file() { # mostra arquivo no estilo cat -e, cortando linhas/qtd longas
 	[ "$n" -gt "${2:-25}" ] && echo "      ${D}... ($n linhas no total)${N}"
 }
 
+show_diff() { # mostra só as linhas diferentes (formato cat -e)
+	cat -e "$1" > "$1.e"; cat -e "$2" > "$2.e"
+	local total; total=$(diff "$1.e" "$2.e" | grep -c '^[<>]')
+	echo "      ${D}(linhas no formato cat -e: \$ = fim de linha)${N}"
+	diff "$1.e" "$2.e" | grep '^[<>]' | head -n 30 | cut -c1-220 | while IFS= read -r l; do
+		case "$l" in
+			"<"*) echo "      ${G}esperado:${N} ${l#< }" ;;
+			">"*) echo "      ${R}recebido:${N} ${l#> }" ;;
+		esac
+	done
+	[ "$total" -gt 30 ] && echo "      ${D}... ($total linhas diferentes no total)${N}"
+}
+
 # Símbolos externos usados pelo objeto que não estão na lista de permitidas
 forbidden_calls() { # forbidden_calls <obj> <permitidas...>
 	local obj="$1"; shift
@@ -134,7 +147,7 @@ HAS_NORM=0; command -v norminette >/dev/null 2>&1 && [ $NORM -eq 1 ] && HAS_NORM
 for EX in "${EXS[@]}"; do
 	CONF="$LISTDIR/$EX/config"
 	[ -f "$CONF" ] || { echo "${R}$EX: exercício não existe na lista $LIST${N}"; continue; }
-	FILE=""; ALLOWED=""
+	FILE=""; ALLOWED=""; FILTER=""
 	# shellcheck disable=SC1090
 	. "$CONF"
 	TOTAL=$((TOTAL + 1))
@@ -156,7 +169,7 @@ for EX in "${EXS[@]}"; do
 	[ -n "$others" ] && echo "  ${Y}!!${N}  arquivos extras em $EX/: $others"
 
 	if [ $HAS_NORM -eq 1 ]; then
-		if norminette "$SRC" > "$OUT/norm.txt" 2>&1; then
+		if norminette -R CheckForbiddenSourceHeader "$SRC" > "$OUT/norm.txt" 2>&1; then
 			echo "  ${G}OK${N}  norminette"
 		else
 			echo "  ${R}KO${N}  norminette"
@@ -180,11 +193,11 @@ for EX in "${EXS[@]}"; do
 	# 2) Funções proibidas
 	bad=$(forbidden_calls "$OUT/student.o" $ALLOWED)
 	if [ -n "$bad" ]; then
-		echo "  ${R}KO${N}  usa funções não permitidas: $bad ${D}(permitidas: $ALLOWED)${N}"
+		echo "  ${R}KO${N}  usa funções não permitidas: $bad ${D}(permitidas: ${ALLOWED:-nenhuma})${N}"
 	fi
 
 	# 3) Linka com a main
-	if ! "$CC" -Wall -Wextra "$MAIN" "$OUT/student.o" -o "$OUT/student" 2> "$OUT/link.txt"; then
+	if ! "$CC" -Wall -Wextra -I"$ROOT/lib" "$MAIN" "$ROOT/lib/unbuffered.c" "$OUT/student.o" -o "$OUT/student" 2> "$OUT/link.txt"; then
 		echo "  ${R}KO${N}  erro ao compilar/linkar com a main"
 		sed 's/^/      /' "$OUT/link.txt" | head -n 20
 		continue
@@ -194,7 +207,7 @@ for EX in "${EXS[@]}"; do
 	run_with_timeout "$OUT/got.txt" "$OUT/student"; st=$?
 	have_ref=0
 	if [ -f "$LISTDIR/$EX/ref.c" ] &&
-	   "$CC" -w "$MAIN" "$LISTDIR/$EX/ref.c" -o "$OUT/ref" 2>/dev/null; then
+	   "$CC" -w -I"$ROOT/lib" "$MAIN" "$ROOT/lib/unbuffered.c" "$LISTDIR/$EX/ref.c" -o "$OUT/ref" 2>/dev/null; then
 		run_with_timeout "$OUT/exp.txt" "$OUT/ref"; have_ref=1
 	fi
 
@@ -210,6 +223,14 @@ for EX in "${EXS[@]}"; do
 		continue
 	fi
 
+	# Saídas que variam a cada execução (ex.: endereços de memória) passam
+	# por um filtro definido no config do exercício.
+	if [ -n "$FILTER" ]; then
+		for f in exp got; do
+			"$LISTDIR/$EX/$FILTER" < "$OUT/$f.txt" > "$OUT/$f.f" && mv "$OUT/$f.f" "$OUT/$f.txt"
+		done
+	fi
+
 	if cmp -s "$OUT/exp.txt" "$OUT/got.txt"; then
 		if [ -z "$bad" ]; then
 			echo "  ${G}OK${N}  saída idêntica à esperada"; PASSED=$((PASSED + 1))
@@ -221,8 +242,7 @@ for EX in "${EXS[@]}"; do
 		echo "  ${R}KO${N}  saída diferente da esperada"
 		pos=$(cmp "$OUT/exp.txt" "$OUT/got.txt" 2>&1 | grep -oE '(byte|char) [0-9]+' | grep -oE '[0-9]+')
 		[ -n "$pos" ] && echo "      ${D}primeira diferença no byte $pos${N}"
-		echo "      ${G}esperado${N} (cat -e):"; show_file "$OUT/exp.txt" 15
-		echo "      ${R}recebido${N} (cat -e):"; show_file "$OUT/got.txt" 15
+		show_diff "$OUT/exp.txt" "$OUT/got.txt"
 	fi
 done
 

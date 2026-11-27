@@ -1,0 +1,2 @@
+FILE=ft_putstr_non_printable.c
+ALLOWED="write"
