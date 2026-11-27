@@ -5,7 +5,7 @@ arquivo do aluno **sozinho** e linka com uma main que vem pronta no tester, ou
 com a **sua** main. Se o aluno deixou uma `main` descomentada, ela é renomeada
 automaticamente e não atrapalha.
 
-Cobre as listas **C00 a C13** (todos os 120 exercícios), seguindo os subjects:
+Cobre as listas **C00 a C13** (todos os 109 exercícios), seguindo os subjects:
 nomes dos arquivos, protótipos e funções permitidas.
 
 ## Uso
