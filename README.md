@@ -1,9 +1,12 @@
-# ftest — testa exercícios de C da 42 com a sua própria main
+# ftest — testa os exercícios de C da Piscine 42 com a sua própria main
 
 Na correção, muitos exercícios são só funções, sem `main`. O `ftest` compila o
 arquivo do aluno **sozinho** e linka com uma main que vem pronta no tester, ou
 com a **sua** main. Se o aluno deixou uma `main` descomentada, ela é renomeada
-automaticamente (`-Dmain=...`) e não atrapalha.
+automaticamente e não atrapalha.
+
+Cobre as listas **C00 a C13** (todos os 120 exercícios), seguindo os subjects:
+nomes dos arquivos, protótipos e funções permitidas.
 
 ## Uso
 
@@ -17,34 +20,70 @@ automaticamente (`-Dmain=...`) e não atrapalha.
 Opções: `--main <arquivo.c>`, `--show` (mostra a saída mesmo quando passa),
 `--no-norm` (pula a norminette). Variáveis: `CC`, `FTEST_TIMEOUT` (padrão 5s).
 
-## O que é verificado em cada exercício
+## O que é verificado
 
-1. O arquivo existe com o nome certo (e avisa se tem arquivos extras na pasta)
-2. `norminette -R CheckForbiddenSourceHeader`, se estiver instalada (igual à Moulinette)
-3. Avisa se o aluno deixou uma `main` ativa
-4. Compila com `-Wall -Wextra -Werror`
-5. Funções proibidas (via `nm`), conforme o subject de cada exercício
-   ("Nenhuma" ou só `write`)
-6. Roda com timeout (detecta segfault, loop infinito etc.)
-7. Compara a saída **byte a byte** com uma implementação de referência rodando
-   com a mesma main. Com `--main`, a referência também usa a sua main, então
-   você pode escrever o teste que quiser e ainda saber se o resultado está certo.
+Para todo exercício:
 
-### Detalhes de alguns exercícios
+1. Os arquivos de entrega existem com o nome certo (e avisa se há arquivos extras)
+2. `norminette -R CheckForbiddenSourceHeader` (+ `-R CheckDefine` na C08), se instalada
+3. Compila com `cc -Wall -Wextra -Werror`
+4. Funções proibidas (via `nm`), conforme o subject de cada exercício
+5. Roda com timeout (detecta segfault, double free, loop infinito)
+6. Compara a saída **byte a byte** com uma implementação de referência rodando
+   com os mesmos testes. Com `--main`, a referência também usa a sua main.
 
-- **strcmp / strncmp (C03)**: o `man` só garante o *sinal* do retorno, então é
-  o sinal que é comparado (o valor exato pode variar entre implementações).
-- **ft_print_memory (C02 ex12)**: o endereço muda a cada execução, então o
-  tester troca o endereço por `<base>+deslocamento`, conferindo antes se o
-  aluno imprimiu o endereço certo. Se não imprimiu, aparece `ENDERECO_ERRADO(...)`.
-- **ft_atoi (C04)**: segue o subject (aceita vários `+`/`-`), não o `atoi` da libc.
-- Alguns testes usam caracteres acima de 127 (ex.: `\x80`, `\xff`); erro só
-  nesses casos geralmente é por usar `char` em vez de `unsigned char`.
+E conforme o tipo de exercício:
+
+| Tipo | Listas | Como é testado |
+|------|--------|----------------|
+| Função | C00–C05, C07, C08, C11, C12, C13 | arquivo do aluno + main do tester (ou a sua) |
+| Header (`.h`) | C08 ex00–ex03 | a main do subject inclui o header do aluno e tem que compilar com as flags |
+| Programa | C06, C10, C11 ex05 | roda o programa do aluno com vários argumentos e compara cada comando |
+| Makefile | C10, C11 ex05 | `make`, executável com o nome certo, `make clean`, `make fclean`, `make` de novo |
+| Verificação própria | C09 ex00, ex01 | roda o `libft_creator.sh` / testa o Makefile com os nossos arquivos (veja abaixo) |
+
+### Detalhes por lista
+
+- **C02 ex12 `ft_print_memory`**: o endereço muda a cada execução, então ele é
+  trocado por `<base>+deslocamento`, depois de conferir se o aluno imprimiu o
+  endereço certo. Se não imprimiu, aparece `ENDERECO_ERRADO(...)`.
+- **C03 `strcmp`/`strncmp`**: só o *sinal* do retorno é comparado (é o que o
+  `man` garante).
+- **C04 `ft_atoi`**: segue o subject (aceita vários `+`/`-`), não o `atoi` da libc.
+- **C05**: `ft_sqrt`, `ft_is_prime` e `ft_find_next_prime` são testados com
+  valores perto de `INT_MAX`. Solução lenta demais dá TIMEOUT.
+- **C08 ex04/ex05**: o tester fornece o `ft_stock_str.h` e o "nosso"
+  `ft_show_tab` / `ft_strs_to_tab`, como no subject.
+- **C09 ex00**: roda `sh libft_creator.sh`, confere se a `libft.a` tem as 5
+  funções e linka uma main com ela.
+- **C09 ex01**: pega **só o Makefile** do aluno e testa com os nossos `srcs/` e
+  `includes/`. Confere se: exibe os comandos, usa `cc -Wall -Wextra -Werror`
+  nessa ordem, `.o` ficam ao lado dos `.c`, **não usa curingas** (há um `.c`
+  armadilha em `srcs/`), não recompila sem necessidade (rodar `make` 2x e mudar
+  um só `.c`), e as regras `clean`, `fclean`, `re`, `all` e `libft.a`.
+- **C10**: `ft_cat`, `ft_tail -c` e `ft_hexdump -C` são comparados com os
+  comandos **do próprio sistema** (`cat`, `tail`, `hexdump`). As mensagens de
+  erro não são comparadas palavra por palavra (cada um escreve a sua), só se
+  saiu alguma coisa no stderr. Elas aparecem na tela para você julgar. O
+  `hexdump` precisa estar instalado (no Ubuntu: pacote `bsdextrautils`).
+  O limite de ~30 KB do buffer do `ft_cat` não é verificado.
+- **C10 ex00**: o subject em português traduziu as mensagens de erro ("Nome do
+  arquivo faltando."); o tester mostra o que o aluno escreveu, sem exigir uma
+  versão específica.
+- **C11 ex04 `ft_is_sort`**: arrays em ordem decrescente contam como ordenados
+  (é como a moulinette avalia).
+- **C11 ex05 `do-op`**: os casos do exemplo do subject, mais outros.
+- **C12 / C13**: a partir do ex01, o tester fornece o próprio `ft_create_elem` /
+  `btree_create_node`, como diz o subject. Se o aluno definir a dele também, o
+  tester avisa (na moulinette isso dá erro de definição dupla). No C12 ex08 é
+  usado o nosso `ft_list.h`.
+- Alguns testes usam caracteres acima de 127 (ex.: `\x80`, `\xff`). Errar só
+  nesses geralmente é por usar `char` em vez de `unsigned char`.
 
 ## Sua própria main
 
-Basta declarar o protótipo e chamar a função. Pode usar `printf` à vontade:
-o tester deixa o stdout sem buffer, então a ordem com o `write` do aluno fica
+Basta declarar o protótipo e chamar a função. Pode usar `printf` à vontade: o
+tester deixa o stdout sem buffer, então a ordem com o `write` do aluno fica
 certa. Se quiser, inclua `"tlib.h"` para ter `t_str()` / `t_bytes()`, que
 mostram strings com os caracteres invisíveis escapados.
 
@@ -61,22 +100,36 @@ int	main(void)
 }
 ```
 
-## Adicionar novas listas (C01, C02...)
+## Estrutura (para adicionar ou mudar testes)
 
-Crie `lists/<LISTA>/exNN/` com:
+```
+ftest                 o script
+lib/common.sh         funções compartilhadas
+lib/tlib.h            helpers para as mains
+lib/unbuffered.c      deixa o stdout sem buffer
+lists/<LISTA>/_shared arquivos usados por vários exercícios da lista
+lists/<LISTA>/exNN/
+  config              configuração do exercício (veja abaixo)
+  main.c              main do teste (exercícios de função/header)
+  ref.c ou ref/       implementação correta (ou ref.sh: comando do sistema)
+  tests               (programas) um comando por linha; $P é o programa
+  files/              arquivos copiados para a pasta onde o teste roda
+  check.sh            (TYPE=custom) verificação própria
+```
 
-- `config` — `FILE=nome_do_arquivo.c` e `ALLOWED="write"` (funções permitidas)
-- `main.c` — a main padrão de teste
-- `ref.c` — implementação correta (opcional; sem ela o tester só mostra a saída)
-- opcional no config: `FILTER=script.sh` — filtro aplicado às duas saídas antes
-  de comparar (usado no `ft_print_memory`)
+Variáveis do `config`:
 
-## Listas disponíveis
-
-| Lista | Exercícios |
-|-------|-----------|
-| C00 | ft_putchar, ft_print_alphabet, ft_print_reverse_alphabet, ft_print_numbers, ft_is_negative, ft_print_comb, ft_print_comb2, ft_putnbr, ft_print_combn |
-| C01 | ft_ft, ft_ultimate_ft, ft_swap, ft_div_mod, ft_ultimate_div_mod, ft_putstr, ft_strlen, ft_rev_int_tab, ft_sort_int_tab |
-| C02 | ft_strcpy, ft_strncpy, ft_str_is_alpha, ft_str_is_numeric, ft_str_is_lowercase, ft_str_is_uppercase, ft_str_is_printable, ft_strupcase, ft_strlowcase, ft_strcapitalize, ft_strlcpy, ft_putstr_non_printable, ft_print_memory |
-| C03 | ft_strcmp, ft_strncmp, ft_strcat, ft_strncat, ft_strstr, ft_strlcat |
-| C04 | ft_strlen, ft_putstr, ft_putnbr, ft_atoi, ft_putnbr_base, ft_atoi_base |
+| Variável | Significado |
+|----------|-------------|
+| `FILE` | arquivos de entrega (separados por espaço) |
+| `ALLOWED` | funções permitidas |
+| `TYPE` | `func` (padrão), `prog` (programa com main própria) ou `custom` |
+| `BUILD` / `BIN` | `BUILD=make` compila com o Makefile do aluno; `BIN` é o nome do executável |
+| `PROVIDE` | arquivos que "nós fornecemos" (`.h` entram no include, `.c` são linkados) |
+| `PROVIDED_FUNCS` | funções fornecidas pela moulinette (avisa se o aluno definir) |
+| `STDERR` | `loose` = só verifica se há mensagem de erro, sem comparar o texto |
+| `FILTER` | script aplicado às duas saídas antes de comparar |
+| `REQUIRES` | comandos do sistema necessários para a referência |
+| `EXTRA_OK` | `1` = não avisa sobre arquivos extras (exercícios com Makefile) |
+| `NORM_RULES` | regras `-R` da norminette |
+| `TIMEOUT_SECS` | timeout específico do exercício |

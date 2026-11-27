@@ -1,0 +1,4 @@
+FILE="btree_insert_data.c ft_btree.h"
+ALLOWED="btree_create_node"
+PROVIDE="../_shared/provided_create_node.c"
+PROVIDED_FUNCS="btree_create_node"

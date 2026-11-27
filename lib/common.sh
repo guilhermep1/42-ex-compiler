@@ -87,3 +87,29 @@ compare_out() {
 	show_diff "$1" "$2"
 	return 1
 }
+
+# show_diff_by_cmd <esperado> <recebido>: para saídas com vários comandos
+# ("$ comando" + saída), mostra só os comandos cuja saída difere.
+show_diff_by_cmd() {
+	local d; d="$(dirname "$1")/blocks"; rm -rf "$d"; mkdir -p "$d"
+	awk -v out="$d/exp" '/^\$ /{if (f) close(f); n++} {f = out "." n; print > f}' "$1"
+	awk -v out="$d/got" '/^\$ /{if (f) close(f); n++} {f = out "." n; print > f}' "$2"
+	local i=1 shown=0 total=0 cmd
+	while [ -f "$d/exp.$i" ] || [ -f "$d/got.$i" ]; do
+		touch "$d/exp.$i" "$d/got.$i"
+		if ! cmp -s "$d/exp.$i" "$d/got.$i"; then
+			total=$((total + 1))
+			if [ $shown -lt 6 ]; then
+				cmd=$(head -n 1 "$d/exp.$i")
+				echo "      ${B}${cmd}${N}"
+				tail -n +2 "$d/exp.$i" > "$d/e"; tail -n +2 "$d/got.$i" > "$d/g"
+				show_diff "$d/e" "$d/g" | grep -v 'linhas no formato' | head -n 12
+				shown=$((shown + 1))
+			fi
+		fi
+		i=$((i + 1))
+	done
+	info "(formato cat -e: \$ = fim de linha)"
+	[ $total -gt $shown ] && info "... $total comandos com saída diferente no total"
+	return 0
+}

@@ -1,0 +1,4 @@
+FILE="ft_sorted_list_insert.c ft_list.h"
+ALLOWED="ft_create_elem"
+PROVIDED_FUNCS="ft_create_elem"
+PROVIDE="../_shared/provided_create_elem.c"

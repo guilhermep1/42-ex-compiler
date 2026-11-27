@@ -1,0 +1,7 @@
+TITLE="do-op (Makefile + programa)"
+FILE=Makefile
+TYPE=prog
+BUILD=make
+BIN=do-op
+EXTRA_OK=1
+ALLOWED="write"

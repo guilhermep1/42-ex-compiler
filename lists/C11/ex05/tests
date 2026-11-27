@@ -1,0 +1,23 @@
+# casos do subject
+$P
+$P 1 + 1
+$P 42amis - --+-20toto12
+$P 1 p 1
+$P 1 + toto3
+$P toto3 + 4
+$P foo plus bar
+$P 25 / 0
+$P 25 % 0
+# outros
+$P 10 - 3
+$P 6 '*' 7
+$P 7 / 2
+$P -7 / 2
+$P 7 % 3
+$P -7 % 3
+$P 2147483647 + 0
+$P -2147483648 - 0
+$P "  +42" + "  -2"
+$P 1 "" 1
+$P 1 + 2 3
+$P 1 +

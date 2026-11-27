@@ -139,6 +139,7 @@ build_student() {
 		esac
 	done
 	inc+=("-I$SD")
+	[ -d "$LISTDIR/_shared" ] && inc+=("-I$LISTDIR/_shared")
 	SOBJS=()
 	if [ "$TYPE" = "prog" ] && [ "$BUILD" = "make" ]; then
 		rm -rf "$OUT/mk"; cp -R "$SD" "$OUT/mk"
@@ -243,7 +244,7 @@ for EX in "${EXS[@]}"; do
 	CONF="$EXD/config"
 	[ -f "$CONF" ] || { echo "${R}$EX: exercício não existe na lista $LIST${N}"; continue; }
 	FILE=""; ALLOWED=""; FILTER=""; TYPE="func"; PROVIDE=""; BUILD="cc"; BIN="a.out"
-	STDERR="strict"; SHOW_STDERR=0; REQUIRES=""; EXTRA_OK=0; NORM_RULES="CheckForbiddenSourceHeader"; TITLE=""
+	STDERR="strict"; SHOW_STDERR=0; PROVIDED_FUNCS=""; REQUIRES=""; EXTRA_OK=0; NORM_RULES="CheckForbiddenSourceHeader"; TITLE=""
 	TIMEOUT_SECS="$DEFAULT_TIMEOUT"; REQ_MISSING=""
 	# shellcheck disable=SC1090
 	. "$CONF"
@@ -307,6 +308,13 @@ for EX in "${EXS[@]}"; do
 	build_student || continue
 	failed=0
 
+	# Funções que a moulinette fornece (ex.: ft_create_elem na C12)
+	for pf in $PROVIDED_FUNCS; do
+		if [ ${#SOBJS[@]} -gt 0 ] && nm "${SOBJS[@]}" 2>/dev/null | grep -Eq " T _?$pf$"; then
+			warn "o aluno define $pf, mas a moulinette usa a dela: isso pode dar erro de 'multiple definition'"
+		fi
+	done
+
 	# 6) Funções proibidas
 	if [ ${#SOBJS[@]} -gt 0 ]; then
 		bad=$(forbidden_calls "$ALLOWED" "${SOBJS[@]}")
@@ -349,8 +357,9 @@ for EX in "${EXS[@]}"; do
 		else
 			ko "saída diferente da esperada"; failed=1
 			pos=$(cmp "$OUT/exp.txt" "$OUT/got.txt" 2>&1 | grep -oE '(byte|char) [0-9]+' | grep -oE '[0-9]+')
-			[ -n "$pos" ] && info "primeira diferença no byte $pos"
-			show_diff "$OUT/exp.txt" "$OUT/got.txt"
+			[ -n "$pos" ] && [ ! -f "$EXD/tests" ] && info "primeira diferença no byte $pos"
+			if [ -f "$EXD/tests" ]; then show_diff_by_cmd "$OUT/exp.txt" "$OUT/got.txt"
+			else show_diff "$OUT/exp.txt" "$OUT/got.txt"; fi
 		fi
 		if [ "$STDERR" = "loose" ] && [ -s "$OUT/got.err" ] && { [ $SHOW -eq 1 ] || [ "$SHOW_STDERR" = "1" ]; }; then
 			info "mensagens de erro do aluno (stderr):"; head -n 20 "$OUT/got.err" | indent
