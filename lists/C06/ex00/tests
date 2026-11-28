@@ -1,5 +1,4 @@
-# Cada linha é um comando; $P é o programa (./a.out)
+# Cada linha é um comando; $P é o programa
 $P
 $P arg1 arg2
-./a.out
-../run/a.out
+$P "com espaco" x

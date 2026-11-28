@@ -23,9 +23,9 @@ static void	t(t_btree *r)
 int	main(void)
 {
 	t(sample_tree());
-	t(n("so", 0, 0));
-	t(n("a", 0, n("b", n("c", 0, 0), 0)));
-	t(n("1", n("2", n("4", 0, 0), n("5", 0, 0)), n("3", n("6", 0, 0), n("7", 0, 0))));
+	t(node("so", 0, 0));
+	t(node("a", 0, node("b", node("c", 0, 0), 0)));
+	t(node("1", node("2", node("4", 0, 0), node("5", 0, 0)), node("3", node("6", 0, 0), node("7", 0, 0))));
 	printf("arvore vazia:");
 	btree_apply_by_level(NULL, f);
 	printf(" ok\n");

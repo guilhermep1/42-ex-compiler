@@ -19,7 +19,9 @@ DEFAULT_TIMEOUT="$TIMEOUT_SECS"
 
 usage() {
 	cat <<EOF
-Uso: ./ftest <LISTA> <pasta_ou_url_git> [exNN ...] [opções]
+Uso: ./ftest <LISTA> <pasta_ou_url_git> [exNN ...] [opções]   (teste automático)
+     ./ftest pull <LISTA> [exNN] [pasta]                    (copia a main para a pasta)
+     ./ftest clean [pasta]                                  (apaga o que o pull criou)
 
   LISTA              lista a testar (disponíveis: $(ls "$ROOT/lists" | tr '\n' ' '))
   pasta_ou_url_git   pasta do aluno (que contém ex00/, ex01/...) ou URL git
@@ -38,6 +40,18 @@ Opções:
 Variáveis: CC (padrão: cc), FTEST_TIMEOUT (segundos, padrão: 5)
 EOF
 }
+
+# ------------------------------------------------- modo "às claras" (pull)
+case "${1:-}" in
+	pull|clean)
+		# shellcheck source=lib/pull.sh
+		. "$ROOT/lib/pull.sh"
+		cmd="$1"; shift
+		case "${1:-}" in -h|--help) pull_usage; exit 0 ;; esac
+		if [ "$cmd" = "pull" ]; then ftest_pull "$@"; else ftest_clean "$@"; fi
+		exit $?
+		;;
+esac
 
 # ---------------------------------------------------------------- argumentos
 LIST=""; TARGET=""; EXS=(); CUSTOM_MAIN=""; SHOW=0; NORM=1
@@ -167,7 +181,9 @@ build_student() {
 			"$CC" $CFLAGS "${inc[@]}" -Dmain=__ftest_student_main -c "$SD/$f" -o "$o" 2> "$OUT/cc.txt"
 		fi
 		if [ $? -ne 0 ]; then
-			ko "$f não compila com $CFLAGS"; head -n 20 "$OUT/cc.txt" | indent; return 1
+			ko "$f não compila com $CFLAGS"; head -n 20 "$OUT/cc.txt" | indent
+			[ -n "$NOTE" ] && warn "$NOTE"
+			return 1
 		fi
 		objs+=("$o")
 	done
@@ -244,7 +260,7 @@ for EX in "${EXS[@]}"; do
 	CONF="$EXD/config"
 	[ -f "$CONF" ] || { echo "${R}$EX: exercício não existe na lista $LIST${N}"; continue; }
 	FILE=""; ALLOWED=""; FILTER=""; TYPE="func"; PROVIDE=""; BUILD="cc"; BIN="a.out"
-	STDERR="strict"; SHOW_STDERR=0; PROVIDED_FUNCS=""; REQUIRES=""; EXTRA_OK=0; NORM_RULES="CheckForbiddenSourceHeader"; TITLE=""
+	STDERR="strict"; SHOW_STDERR=0; PROVIDED_FUNCS=""; NOTE=""; REQUIRES=""; EXTRA_OK=0; NORM_RULES="CheckForbiddenSourceHeader"; TITLE=""
 	TIMEOUT_SECS="$DEFAULT_TIMEOUT"; REQ_MISSING=""
 	# shellcheck disable=SC1090
 	. "$CONF"

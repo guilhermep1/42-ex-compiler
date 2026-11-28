@@ -13,10 +13,10 @@ static void	t(t_btree *r)
 int	main(void)
 {
 	t(NULL);
-	t(n("a", 0, 0));
-	t(n("a", n("b", 0, 0), 0));
-	t(n("a", 0, n("b", 0, n("c", 0, 0))));
+	t(node("a", 0, 0));
+	t(node("a", node("b", 0, 0), 0));
+	t(node("a", 0, node("b", 0, node("c", 0, 0))));
 	t(sample_tree());
-	t(n("a", n("b", n("c", n("d", n("e", 0, 0), 0), 0), 0), n("f", 0, 0)));
+	t(node("a", node("b", node("c", node("d", node("e", 0, 0), 0), 0), 0), node("f", 0, 0)));
 	return (0);
 }

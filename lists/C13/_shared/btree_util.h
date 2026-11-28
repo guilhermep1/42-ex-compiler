@@ -3,7 +3,7 @@
 # define BTREE_UTIL_H
 # include "tlib.h"
 
-static inline t_btree	*n(char *item, t_btree *left, t_btree *right)
+static inline t_btree	*node(char *item, t_btree *left, t_btree *right)
 {
 	t_btree	*t;
 
@@ -25,8 +25,8 @@ static inline t_btree	*n(char *item, t_btree *left, t_btree *right)
 */
 static inline t_btree	*sample_tree(void)
 {
-	return (n("F", n("B", n("A", 0, 0), n("D", n("C", 0, 0), n("E", 0, 0))),
-			n("G", 0, n("I", n("H", 0, 0), 0))));
+	return (node("F", node("B", node("A", 0, 0), node("D", node("C", 0, 0), node("E", 0, 0))),
+			node("G", 0, node("I", node("H", 0, 0), 0))));
 }
 
 /* Mostra a estrutura: item(esquerda,direita) */

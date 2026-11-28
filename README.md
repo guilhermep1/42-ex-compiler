@@ -8,7 +8,48 @@ automaticamente e não atrapalha.
 Cobre as listas **C00 a C13** (todos os 109 exercícios), seguindo os subjects:
 nomes dos arquivos, protótipos e funções permitidas.
 
-## Uso
+## Modo "às claras" (para corrigir junto com o aluno)
+
+Você entra na pasta do exercício do aluno e puxa a main de teste. Nada é
+compilado nem executado pelo tester: você digita o `cc` na frente da pessoa,
+e ela pode ler a main inteira.
+
+```sh
+cd ~/correcao/fulano/ex07
+ftest pull C00 ex07      # (o ex07 pode ser omitido se a pasta se chama ex07)
+```
+
+Isso cria na pasta:
+
+- `ftest_main.c`: a main de teste, **autocontida** (sem includes escondidos),
+  com a saída esperada num comentário no fim do arquivo;
+- `ftest_esperado.txt`: a mesma saída esperada, para conferir com `diff`;
+- quando precisa: `ftest_comandos.sh` (programas com argumentos),
+  `ftest_arquivos/` (arquivos usados nos testes), os arquivos que "nós
+  fornecemos" segundo o subject (`ft_stock_str.h`, `ftest_create_elem.c`...).
+
+E mostra os comandos para você digitar, por exemplo:
+
+```sh
+cc -Wall -Wextra -Werror ft_putnbr.c ftest_main.c
+./a.out | cat -e
+./a.out | diff - ftest_esperado.txt && echo OK
+```
+
+No `diff`, as linhas com `<` são o que o programa do aluno imprimiu e as com
+`>` são o esperado. Sem diferença, aparece `OK`.
+
+A saída esperada é gerada compilando **a mesma `ftest_main.c`** com uma
+implementação de referência (ou, nas C10, com o próprio `cat`/`tail`/`hexdump`
+do sistema).
+
+Depois da correção:
+
+```sh
+ftest clean     # apaga só o que o pull criou (e o a.out)
+```
+
+## Modo automático
 
 ```sh
 ./ftest C00 ~/correcao/fulano              # todos os exercícios
@@ -77,6 +118,9 @@ E conforme o tipo de exercício:
   `btree_create_node`, como diz o subject. Se o aluno definir a dele também, o
   tester avisa (na moulinette isso dá erro de definição dupla). No C12 ex08 é
   usado o nosso `ft_list.h`.
+- **C12 ex10–ex17**: o protótipo do subject (`int (*cmp)()`) dá erro
+  `-Wdeprecated-non-prototype` com `-Werror` no clang 15+ (o `cc` do Mac). No
+  gcc compila. O tester avisa quando isso acontece; a decisão é sua.
 - Alguns testes usam caracteres acima de 127 (ex.: `\x80`, `\xff`). Errar só
   nesses geralmente é por usar `char` em vez de `unsigned char`.
 
@@ -105,6 +149,7 @@ int	main(void)
 ```
 ftest                 o script
 lib/common.sh         funções compartilhadas
+lib/pull.sh           ftest pull / ftest clean
 lib/tlib.h            helpers para as mains
 lib/unbuffered.c      deixa o stdout sem buffer
 lists/<LISTA>/_shared arquivos usados por vários exercícios da lista

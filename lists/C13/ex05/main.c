@@ -28,7 +28,7 @@ int	main(void)
 	t(r, "Z", t_cmp);
 	t_free(r);
 	/* a1 é a raiz, a2 está à esquerda: na ordem infixa a2 vem primeiro */
-	r = n("a1", n("a2", n("b", 0, 0), 0), n("a3", 0, 0));
+	r = node("a1", node("a2", node("b", 0, 0), 0), node("a3", 0, 0));
 	printf("arvore: ");
 	t_print(r);
 	printf("\n");

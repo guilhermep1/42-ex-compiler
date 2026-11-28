@@ -1,3 +1,4 @@
 FILE=Makefile
 TYPE=custom
 TITLE="Makefile da libft.a"
+PULL_MODE=makefile

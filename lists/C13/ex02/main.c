@@ -14,7 +14,7 @@ int	main(void)
 	btree_apply_infix(t, show);
 	printf("\n");
 	t_free(t);
-	t = n("X", 0, 0);
+	t = node("X", 0, 0);
 	printf("um no: ");
 	btree_apply_infix(t, show);
 	printf("\n");

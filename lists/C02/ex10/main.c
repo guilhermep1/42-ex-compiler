@@ -11,7 +11,7 @@ static void	t(char *src, unsigned int size)
 	r = ft_strlcpy(dest, src, size);
 	t_str(src);
 	printf(" size=%u -> retorno=%u dest=", size, r);
-	t_bytes(dest, size + 2);
+	t_bytes(dest, size + 2 > sizeof(dest) ? sizeof(dest) : size + 2);
 	printf("\n");
 }
 
