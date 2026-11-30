@@ -8,6 +8,19 @@ automaticamente e não atrapalha.
 Cobre as listas **C00 a C13** (todos os 109 exercícios), seguindo os subjects:
 nomes dos arquivos, protótipos e funções permitidas.
 
+## Instalação
+
+```sh
+git clone -b ccr-8fc42148-srl83q https://github.com/guilhermep1/42-ex-compiler.git ~/42-ex-compiler
+bash ~/42-ex-compiler/install.sh
+source ~/.zshrc        # ou ~/.bashrc, ou abra um terminal novo
+ftest --help
+```
+
+O `install.sh` só adiciona um alias `ftest` no `~/.zshrc` / `~/.bashrc` (sem
+sudo). Para atualizar: `cd ~/42-ex-compiler && git pull`. Para desinstalar:
+`bash ~/42-ex-compiler/install.sh --uninstall`.
+
 ## Modo "às claras" (para corrigir junto com o aluno)
 
 Você entra na pasta do exercício do aluno e puxa a main de teste. Nada é
