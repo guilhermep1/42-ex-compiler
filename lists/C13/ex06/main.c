@@ -1,22 +1,32 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_btree.h"
-#include "btree_util.h"
 
 int	btree_level_count(t_btree *root);
 
-static void	t(t_btree *r)
+t_btree	*node(char *item, t_btree *left, t_btree *right)
 {
-	t_print(r);
-	printf(" -> %d\n", btree_level_count(r));
-	t_free(r);
+	t_btree	*n;
+
+	n = malloc(sizeof(t_btree));
+	n->item = item;
+	n->left = left;
+	n->right = right;
+	return (n);
 }
 
 int	main(void)
 {
-	t(NULL);
-	t(node("a", 0, 0));
-	t(node("a", node("b", 0, 0), 0));
-	t(node("a", 0, node("b", 0, node("c", 0, 0))));
-	t(sample_tree());
-	t(node("a", node("b", node("c", node("d", node("e", 0, 0), 0), 0), 0), node("f", 0, 0)));
+	t_btree	*root;
+
+	/*        4
+	**      /   \
+	**     2     6
+	**    / \   /
+	**   1   3 5      */
+	root = node("4", node("2", node("1", 0, 0), node("3", 0, 0)),
+			node("6", node("5", 0, 0), 0));
+	printf("%d\n", btree_level_count(root));
+	printf("%d\n", btree_level_count(NULL));
 	return (0);
 }

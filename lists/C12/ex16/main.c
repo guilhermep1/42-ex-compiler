@@ -1,31 +1,33 @@
+#include <stdio.h>
+#include <string.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 void	ft_sorted_list_insert(t_list **begin_list, void *data, int (*cmp)());
 
-static void	t(int n, char **s, char *data)
+void	print_list(t_list *list)
 {
-	t_list	*l;
-
-	l = l_make(n, s);
-	l_print(l);
-	printf(" insere \"%s\" -> ", data);
-	ft_sorted_list_insert(&l, data, l_cmp);
-	l_print(l);
+	while (list)
+	{
+		printf("%s ", (char *)list->data);
+		list = list->next;
+	}
 	printf("\n");
-	l_free(l);
+}
+
+int	cmp(void *a, void *b)
+{
+	return (strcmp(a, b));
 }
 
 int	main(void)
 {
-	char	*s[] = {"b", "d", "f"};
+	t_list	*list;
 
-	t(3, s, "a");
-	t(3, s, "c");
-	t(3, s, "e");
-	t(3, s, "g");
-	t(3, s, "d");
-	t(0, s, "x");
-	t(1, s, "a");
+	list = NULL;
+	ft_sorted_list_insert(&list, "c", &cmp);
+	ft_sorted_list_insert(&list, "a", &cmp);
+	ft_sorted_list_insert(&list, "d", &cmp);
+	ft_sorted_list_insert(&list, "b", &cmp);
+	print_list(list);
 	return (0);
 }

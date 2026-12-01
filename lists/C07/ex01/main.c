@@ -1,40 +1,17 @@
-#include "tlib.h"
+#include <stdio.h>
 
 int	*ft_range(int min, int max);
 
-static void	t(int min, int max)
-{
-	int	*r;
-	int	i;
-
-	r = ft_range(min, max);
-	printf("ft_range(%d, %d) -> ", min, max);
-	if (!r)
-	{
-		printf("NULL\n");
-		return ;
-	}
-	printf("{");
-	i = 0;
-	while (i < max - min)
-	{
-		printf("%d%s", r[i], i + 1 < max - min ? ", " : "");
-		i++;
-	}
-	printf("}\n");
-	free(r);
-}
-
 int	main(void)
 {
-	t(0, 5);
-	t(-3, 3);
-	t(5, 6);
-	t(10, 20);
-	t(-10, -5);
-	t(5, 5);
-	t(10, 0);
-	t(INT_MAX - 3, INT_MAX);
-	t(INT_MIN, INT_MIN + 3);
+	int	*tab;
+	int	i;
+
+	tab = ft_range(-2, 3);
+	i = 0;
+	while (i < 5)
+		printf("%d ", tab[i++]);
+	printf("\n");
+	printf("%d\n", ft_range(5, 5) == NULL);
 	return (0);
 }

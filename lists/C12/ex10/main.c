@@ -1,28 +1,38 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "ft_list.h"
-#include "list_util.h"
 
-void	ft_list_foreach_if(t_list *begin_list, void (*f)(void *), void *data_ref, int (*cmp)());
+void	ft_list_foreach_if(t_list *begin_list, void (*f)(void *),
+		void *data_ref, int (*cmp)());
 
-static void	show(void *data)
+t_list	*new(void *data)
 {
-	printf("[%s]", (char *)data);
+	t_list	*elem;
+
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
+int	cmp(void *a, void *b)
+{
+	return (strcmp(a, b));
+}
+
+void	print(void *data)
+{
+	printf("%s\n", (char *)data);
 }
 
 int	main(void)
 {
-	char	*s[] = {"a", "b", "a", "c", "a"};
-	t_list	*l;
+	t_list	*list;
 
-	l = l_make(5, s);
-	printf("cmp == \"a\": ");
-	ft_list_foreach_if(l, show, "a", l_cmp);
-	printf("\ncmp == \"c\": ");
-	ft_list_foreach_if(l, show, "c", l_cmp);
-	printf("\ncmp == \"z\": ");
-	ft_list_foreach_if(l, show, "z", l_cmp);
-	printf("\nlista vazia: ");
-	ft_list_foreach_if(NULL, show, "a", l_cmp);
-	printf("ok\n");
-	l_free(l);
+	list = new("a");
+	list->next = new("b");
+	list->next->next = new("a");
+	ft_list_foreach_if(list, &print, "a", &cmp);
 	return (0);
 }

@@ -1,33 +1,37 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_btree.h"
-#include "btree_util.h"
 
-void	btree_apply_by_level(t_btree *root, void (*applyf)(void *item, int current_level, int is_first_elem));
+void	btree_apply_by_level(t_btree *root,
+		void (*applyf)(void *item, int current_level, int is_first_elem));
 
-static void	f(void *item, int level, int first)
+t_btree	*node(char *item, t_btree *left, t_btree *right)
 {
-	if (first)
-		printf("\nnivel %d:", level);
-	printf(" %s", (char *)item);
-	if (first != 0 && first != 1)
-		printf("(is_first=%d?)", first);
+	t_btree	*n;
+
+	n = malloc(sizeof(t_btree));
+	n->item = item;
+	n->left = left;
+	n->right = right;
+	return (n);
 }
 
-static void	t(t_btree *r)
+void	print(void *item, int level, int is_first)
 {
-	t_print(r);
-	btree_apply_by_level(r, f);
-	printf("\n---\n");
-	t_free(r);
+	printf("%s nivel=%d primeiro=%d\n", (char *)item, level, is_first);
 }
 
 int	main(void)
 {
-	t(sample_tree());
-	t(node("so", 0, 0));
-	t(node("a", 0, node("b", node("c", 0, 0), 0)));
-	t(node("1", node("2", node("4", 0, 0), node("5", 0, 0)), node("3", node("6", 0, 0), node("7", 0, 0))));
-	printf("arvore vazia:");
-	btree_apply_by_level(NULL, f);
-	printf(" ok\n");
+	t_btree	*root;
+
+	/*        4
+	**      /   \
+	**     2     6
+	**    / \   /
+	**   1   3 5      */
+	root = node("4", node("2", node("1", 0, 0), node("3", 0, 0)),
+			node("6", node("5", 0, 0), 0));
+	btree_apply_by_level(root, &print);
 	return (0);
 }

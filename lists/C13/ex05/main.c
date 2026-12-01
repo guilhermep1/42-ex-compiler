@@ -1,40 +1,40 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "ft_btree.h"
-#include "btree_util.h"
 
-void	*btree_search_item(t_btree *root, void *data_ref, int (*cmpf)(void *, void *));
+void	*btree_search_item(t_btree *root, void *data_ref,
+		int (*cmpf)(void *, void *));
 
-/* compara só a primeira letra: "a1" e "a2" são "iguais" */
-static int	first_char(void *a, void *b)
+t_btree	*node(char *item, t_btree *left, t_btree *right)
 {
-	return (((char *)a)[0] - ((char *)b)[0]);
+	t_btree	*n;
+
+	n = malloc(sizeof(t_btree));
+	n->item = item;
+	n->left = left;
+	n->right = right;
+	return (n);
 }
 
-static void	t(t_btree *r, char *ref, int (*cmp)(void *, void *))
+int	cmp(void *a, void *b)
 {
-	char	*found;
-
-	found = btree_search_item(r, ref, cmp);
-	printf("procura \"%s\" -> %s\n", ref, found ? found : "NULL");
+	return (strcmp(a, b));
 }
 
 int	main(void)
 {
-	t_btree	*r;
+	t_btree	*root;
 
-	r = sample_tree();
-	t(r, "D", t_cmp);
-	t(r, "H", t_cmp);
-	t(r, "F", t_cmp);
-	t(r, "Z", t_cmp);
-	t_free(r);
-	/* a1 é a raiz, a2 está à esquerda: na ordem infixa a2 vem primeiro */
-	r = node("a1", node("a2", node("b", 0, 0), 0), node("a3", 0, 0));
-	printf("arvore: ");
-	t_print(r);
-	printf("\n");
-	t(r, "a", first_char);
-	t(r, "b", first_char);
-	t_free(r);
-	t(NULL, "a", t_cmp);
+	/*        4
+	**      /   \
+	**     2     6
+	**    / \   /
+	**   1   3 5      */
+	root = node("4", node("2", node("1", 0, 0), node("3", 0, 0)),
+			node("6", node("5", 0, 0), 0));
+	printf("%s\n", (char *)btree_search_item(root, "3", &cmp));
+	printf("%s\n", (char *)btree_search_item(root, "6", &cmp));
+	printf("%d\n", btree_search_item(root, "9", &cmp) == NULL);
 	return (0);
 }

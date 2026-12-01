@@ -61,9 +61,9 @@ if mk re && [ -f "$W/libft.a" ] && [ "$(cc_lines | wc -l | tr -d ' ')" = "5" ]; 
 else ko "make re deveria apagar e recompilar os 5 arquivos"; fail=1; fi
 
 # a lib funciona?
-if "$CC" -Wall -Wextra -I"$ROOT/lib" "$LISTDIR/_shared/main.c" "$ROOT/lib/unbuffered.c" \
+if "$CC" -Wall -Wextra -I"$ROOT/lib" "$LISTDIR/_shared/main_full.c" "$ROOT/lib/unbuffered.c" \
 	"$W/libft.a" -o "$OUT/student" 2> "$OUT/link.txt"; then
-	"$CC" -w -I"$ROOT/lib" "$LISTDIR/_shared/main.c" "$ROOT/lib/unbuffered.c" "$LISTDIR"/_shared/ft_*.c -o "$OUT/ref"
+	"$CC" -w -I"$ROOT/lib" "$LISTDIR/_shared/main_full.c" "$ROOT/lib/unbuffered.c" "$LISTDIR"/_shared/ft_*.c -o "$OUT/ref"
 	"$OUT/student" > "$OUT/got.txt" 2>&1; "$OUT/ref" > "$OUT/exp.txt"
 	compare_out "$OUT/exp.txt" "$OUT/got.txt" "main de teste linkada com a libft.a:" || fail=1
 else ko "não consegui linkar uma main com a libft.a"; fail=1; fi

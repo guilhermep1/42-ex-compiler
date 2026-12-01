@@ -1,34 +1,39 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 void	ft_list_merge(t_list **begin_list1, t_list *begin_list2);
 
-static void	t(int n1, char **s1, int n2, char **s2)
+t_list	*new(void *data)
 {
-	t_list	*a;
-	t_list	*b;
+	t_list	*elem;
 
-	a = l_make(n1, s1);
-	b = l_make(n2, s2);
-	l_print(a);
-	printf(" + ");
-	l_print(b);
-	ft_list_merge(&a, b);
-	printf(" -> ");
-	l_print(a);
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
+void	print_list(t_list *list)
+{
+	while (list)
+	{
+		printf("%s ", (char *)list->data);
+		list = list->next;
+	}
 	printf("\n");
-	l_free(a);
 }
 
 int	main(void)
 {
-	char	*x[] = {"a", "b", "c"};
-	char	*y[] = {"d", "e"};
+	t_list	*list;
+	t_list	*list2;
 
-	t(3, x, 2, y);
-	t(0, x, 2, y);
-	t(3, x, 0, y);
-	t(1, x, 1, y);
-	t(0, x, 0, y);
+	list = new("a");
+	list->next = new("b");
+	list2 = new("c");
+	list2->next = new("d");
+	ft_list_merge(&list, list2);
+	print_list(list);
 	return (0);
 }

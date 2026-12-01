@@ -1,38 +1,18 @@
-#include "tlib.h"
+#include <unistd.h>
 
 void	ft_putnbr_base(int nbr, char *base);
 
-static void	t(int n, char *base)
-{
-	printf("%d em ", n);
-	t_str(base);
-	printf(" -> [");
-	ft_putnbr_base(n, base);
-	printf("]\n");
-}
-
 int	main(void)
 {
-	t(42, "0123456789");
-	t(42, "01");
-	t(42, "0123456789ABCDEF");
-	t(42, "poneyvif");
-	t(255, "0123456789abcdef");
-	t(0, "0123456789");
-	t(0, "01");
-	t(-42, "0123456789");
-	t(-255, "0123456789ABCDEF");
-	t(INT_MAX, "0123456789");
-	t(INT_MIN, "0123456789");
-	t(INT_MIN, "01");
-	t(INT_MIN, "0123456789ABCDEF");
-	t(7, "ab");
-	printf("-- bases invalidas (nao deve imprimir nada) --\n");
-	t(42, "");
-	t(42, "0");
-	t(42, "0123456789012");
-	t(42, "aa");
-	t(42, "01+");
-	t(42, "-01");
+	ft_putnbr_base(42, "01");
+	write(1, "\n", 1);
+	ft_putnbr_base(255, "0123456789ABCDEF");
+	write(1, "\n", 1);
+	ft_putnbr_base(-42, "poneyvif");
+	write(1, "\n", 1);
+	ft_putnbr_base(-2147483648, "0123456789");
+	write(1, "\n", 1);
+	ft_putnbr_base(42, "aa");
+	write(1, "\n", 1);
 	return (0);
 }

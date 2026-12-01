@@ -34,8 +34,9 @@ ftest pull C00 ex07      # (o ex07 pode ser omitido se a pasta se chama ex07)
 
 Isso cria na pasta:
 
-- `ftest_main.c`: a main de teste, **autocontida** (sem includes escondidos),
-  com a saída esperada num comentário no fim do arquivo;
+- `ftest_main.c`: uma main **curta**, do jeito que um aluno escreveria (o
+  protótipo e algumas chamadas com `printf`/`write`), com a saída esperada
+  num comentário no fim do arquivo;
 - `ftest_esperado.txt`: a mesma saída esperada, para conferir com `diff`;
 - quando precisa: `ftest_comandos.sh` (programas com argumentos),
   `ftest_arquivos/` (arquivos usados nos testes), os arquivos que "nós
@@ -168,7 +169,8 @@ lib/unbuffered.c      deixa o stdout sem buffer
 lists/<LISTA>/_shared arquivos usados por vários exercícios da lista
 lists/<LISTA>/exNN/
   config              configuração do exercício (veja abaixo)
-  main.c              main do teste (exercícios de função/header)
+  main.c              main curta, copiada pelo "ftest pull"
+  main_full.c         main completa (mais casos de teste), usada pelo modo automático
   ref.c ou ref/       implementação correta (ou ref.sh: comando do sistema)
   tests               (programas) um comando por linha; $P é o programa
   files/              arquivos copiados para a pasta onde o teste roda

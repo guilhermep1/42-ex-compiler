@@ -268,8 +268,10 @@ for EX in "${EXS[@]}"; do
 	TOTAL=$((TOTAL + 1))
 	SD="$STUDENT/$EX"
 	OUT="$WORK/$EX"; mkdir -p "$OUT"
-	MAINF="${CUSTOM_MAIN:-$EXD/main.c}"
-	[ "$TYPE" != "func" ] && MAINF="$EXD/main.c"
+	# main_full.c: a main completa do modo automático; main.c: a curta do pull
+	DEFMAIN="$EXD/main.c"; [ -f "$EXD/main_full.c" ] && DEFMAIN="$EXD/main_full.c"
+	MAINF="${CUSTOM_MAIN:-$DEFMAIN}"
+	[ "$TYPE" != "func" ] && MAINF="$DEFMAIN"
 
 	echo
 	echo "${B}[$EX] ${TITLE:-$FILE}${N}"

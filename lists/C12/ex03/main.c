@@ -1,23 +1,27 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 t_list	*ft_list_last(t_list *begin_list);
 
+t_list	*new(void *data)
+{
+	t_list	*elem;
+
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
 int	main(void)
 {
-	char	*s[] = {"a", "b", "c", "d", "e"};
-	t_list	*l;
-	t_list	*r;
+	t_list	*list;
 
-	printf("vazia: %s\n", ft_list_last(NULL) == NULL ? "NULL" : "NAO NULL");
-	l = l_make(1, s);
-	r = ft_list_last(l);
-	printf("1 elemento: %s\n", r == l ? "o proprio elemento" : "ERRADO");
-	l_free(l);
-	l = l_make(5, s);
-	r = ft_list_last(l);
-	printf("5 elementos: %s (next NULL: %s)\n", r ? (char *)r->data : "NULL",
-		r && !r->next ? "sim" : "NAO");
-	l_free(l);
+	list = new("a");
+	list->next = new("b");
+	list->next->next = new("c");
+	printf("%s\n", (char *)ft_list_last(list)->data);
+	printf("%d\n", ft_list_last(NULL) == NULL);
 	return (0);
 }

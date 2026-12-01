@@ -1,12 +1,9 @@
-#include "tlib.h"
+#include <stdio.h>
 
 int	ft_ten_queens_puzzle(void);
 
 int	main(void)
 {
-	int	n;
-
-	n = ft_ten_queens_puzzle();
-	printf("retorno: %d\n", n);
+	printf("%d\n", ft_ten_queens_puzzle());
 	return (0);
 }

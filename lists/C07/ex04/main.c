@@ -1,48 +1,13 @@
-#include "tlib.h"
+#include <stdio.h>
 
 char	*ft_convert_base(char *nbr, char *base_from, char *base_to);
 
-static void	t(char *n, char *from, char *to)
-{
-	char	*r;
-
-	r = ft_convert_base(n, from, to);
-	t_str(n);
-	printf(" de ");
-	t_str(from);
-	printf(" para ");
-	t_str(to);
-	printf(" -> ");
-	t_str(r);
-	printf("\n");
-	free(r);
-}
-
 int	main(void)
 {
-	t("42", "0123456789", "01");
-	t("42", "0123456789", "0123456789ABCDEF");
-	t("101010", "01", "0123456789");
-	t("2a", "0123456789abcdef", "poneyvif");
-	t("-42", "0123456789", "0123456789");
-	t("  \t\n +--+42", "0123456789", "01");
-	t("---42", "0123456789", "0123456789abcdef");
-	t("0", "0123456789", "01");
-	t("-0", "0123456789", "01");
-	t("42abc", "0123456789", "01");
-	t("abc", "0123456789", "01");
-	t("", "0123456789", "01");
-	t("2147483647", "0123456789", "0123456789abcdef");
-	t("-2147483648", "0123456789", "0123456789abcdef");
-	t("-2147483648", "0123456789", "01");
-	printf("-- bases invalidas (deve retornar NULL) --\n");
-	t("42", "", "01");
-	t("42", "0123456789", "");
-	t("42", "0", "01");
-	t("42", "0123456789", "1");
-	t("42", "01234567890", "01");
-	t("42", "0123456789", "0+1");
-	t("42", "0123456789", "01-");
-	t("42", "0123456789", "0 1");
+	printf("%s\n", ft_convert_base("42", "0123456789", "01"));
+	printf("%s\n", ft_convert_base("ff", "0123456789abcdef", "0123456789"));
+	printf("%s\n", ft_convert_base("  -+-42", "0123456789", "0123456789ABCDEF"));
+	printf("%s\n", ft_convert_base("-42", "0123456789", "poneyvif"));
+	printf("%d\n", ft_convert_base("42", "0", "01") == NULL);
 	return (0);
 }

@@ -1,30 +1,13 @@
-#include "tlib.h"
+#include <stdio.h>
 
 int	ft_strcmp(char *s1, char *s2);
 
-/* Só o SINAL do retorno é garantido pelo man strcmp, então é o que comparamos. */
-static void	t(char *a, char *b)
-{
-	t_str(a);
-	printf(" vs ");
-	t_str(b);
-	printf(" -> sinal %d\n", t_sign(ft_strcmp(a, b)));
-}
-
+/* Cada linha deve imprimir 1 (só o sinal do retorno importa) */
 int	main(void)
 {
-	t("abc", "abc");
-	t("abc", "abd");
-	t("abd", "abc");
-	t("abc", "ab");
-	t("ab", "abc");
-	t("", "");
-	t("", "a");
-	t("a", "");
-	t("Hello", "hello");
-	t("42", "4");
-	t("abc", "abc\0xyz");
-	t("\x80", "a");
-	t("a", "\xff");
+	printf("%d\n", ft_strcmp("abc", "abc") == 0);
+	printf("%d\n", ft_strcmp("abc", "abd") < 0);
+	printf("%d\n", ft_strcmp("abd", "abc") > 0);
+	printf("%d\n", ft_strcmp("ab", "abc") < 0);
 	return (0);
 }

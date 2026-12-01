@@ -25,9 +25,9 @@ else ok "libft.a contém as 5 funções"; fi
 bad=$(forbidden_calls "write" "$W/libft.a")
 [ -n "$bad" ] && { ko "usa funções não permitidas: $bad (permitidas: write)"; fail=1; }
 
-if "$CC" -Wall -Wextra -I"$ROOT/lib" "$LISTDIR/_shared/main.c" "$ROOT/lib/unbuffered.c" \
+if "$CC" -Wall -Wextra -I"$ROOT/lib" "$LISTDIR/_shared/main_full.c" "$ROOT/lib/unbuffered.c" \
 	"$W/libft.a" -o "$OUT/student" 2> "$OUT/link.txt"; then
-	"$CC" -w -I"$ROOT/lib" "$LISTDIR/_shared/main.c" "$ROOT/lib/unbuffered.c" \
+	"$CC" -w -I"$ROOT/lib" "$LISTDIR/_shared/main_full.c" "$ROOT/lib/unbuffered.c" \
 		"$LISTDIR"/_shared/ft_*.c -o "$OUT/ref"
 	with_timeout "$OUT/student" > "$OUT/got.txt" 2>&1; st=$?
 	is_crash $st && { ko "execução: $(describe_status $st)"; fail=1; }

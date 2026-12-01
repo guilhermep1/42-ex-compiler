@@ -1,40 +1,33 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 t_list	*ft_list_find(t_list *begin_list, void *data_ref, int (*cmp)());
 
-static int	index_of(t_list *l, t_list *e)
+t_list	*new(void *data)
 {
-	int	i;
+	t_list	*elem;
 
-	i = 0;
-	while (l)
-	{
-		if (l == e)
-			return (i);
-		l = l->next;
-		i++;
-	}
-	return (-1);
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
+int	cmp(void *a, void *b)
+{
+	return (strcmp(a, b));
 }
 
 int	main(void)
 {
-	char	*s[] = {"a", "b", "c", "b"};
-	char	*f[] = {"a", "b", "c", "z"};
-	t_list	*l;
-	t_list	*r;
-	int		i;
+	t_list	*list;
 
-	l = l_make(4, s);
-	i = 0;
-	while (i < 4)
-	{
-		r = ft_list_find(l, f[i], l_cmp);
-		printf("procura \"%s\" -> elemento %d\n", f[i], index_of(l, r));
-		i++;
-	}
-	printf("lista vazia -> %s\n", ft_list_find(NULL, "a", l_cmp) ? "NAO NULL" : "NULL");
-	l_free(l);
+	list = new("a");
+	list->next = new("b");
+	list->next->next = new("c");
+	printf("%s\n", (char *)ft_list_find(list, "b", &cmp)->data);
+	printf("%d\n", ft_list_find(list, "z", &cmp) == NULL);
 	return (0);
 }

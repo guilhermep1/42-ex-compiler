@@ -77,7 +77,17 @@ prune_helpers() {
 
 # Coloca setvbuf no começo da main (depois das declarações), se ela usa printf.
 add_setvbuf() {
-	if ! grep -Eq '(^|[^A-Za-z0-9_])(printf|putchar)[[:space:]]*\(' "$1"; then cat "$1"; return; fi
+	# Só é preciso quando a função do aluno escreve com write e a main usa
+	# printf ANTES da última chamada dela (senão a ordem já sai certa).
+	local funcs="" f first_printf last_call
+	for f in $FILE; do case "$f" in *.c) funcs="$funcs|$(basename "$f" .c)" ;; esac; done
+	funcs="${funcs#|}"
+	first_printf=$(grep -nE '(^|[^A-Za-z0-9_])printf[[:space:]]*\(' "$1" | head -n 1 | cut -d: -f1)
+	last_call=$(grep -nE "(^|[^A-Za-z0-9_])($funcs)[[:space:]]*\(" "$1" | grep -v printf | tail -n 1 | cut -d: -f1)
+	case " $ALLOWED " in *" write "*) ;; *) cat "$1"; return ;; esac
+	if [ -z "$funcs" ] || [ -z "$first_printf" ] || [ -z "$last_call" ] || [ "$first_printf" -ge "$last_call" ]; then
+		cat "$1"; return
+	fi
 	if ! grep -q '<stdio.h>' "$1"; then
 		awk '!done && /^#[ \t]*include/ { print "#include <stdio.h>"; done = 1 } { print }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 	fi
@@ -162,6 +172,7 @@ ftest_clean() {
 	rm -f "${DEST:?}/$MANIFEST"
 	# objetos/executáveis do teste
 	[ -f "$DEST/a.out" ] && rm -f "$DEST/a.out" && echo "  removido: a.out"
+	[ -f "$DEST/ftest_main.o" ] && rm -f "$DEST/ftest_main.o" && echo "  removido: ftest_main.o"
 	return 0
 }
 
@@ -183,6 +194,7 @@ ftest_pull() {
 
 	FILE=""; ALLOWED=""; FILTER=""; TYPE="func"; PROVIDE=""; BUILD="cc"; BIN="a.out"; PULL_MODE=""
 	TITLE=""; STDERR="strict"; SHOW_STDERR=0; PROVIDED_FUNCS=""; REQUIRES=""; EXTRA_OK=0; NORM_RULES=""; NOTE=""
+	PULL_COMPILE_ONLY=0
 	# shellcheck disable=SC1090
 	. "$EXD/config"
 
@@ -227,12 +239,7 @@ build_ref_with_main() { # <main> <saída>
 make_visible_main() { # <main original> <tmp> <nota>
 	local src="$1" tmp="$2" note="${3:-}"
 	{
-		echo "/*"
-		echo "** ftest_main.c - main de teste do ftest para $LIST $EX"
-		echo "** Gerada pelo \"ftest pull\". Ela só chama as funções do aluno e"
-		echo "** imprime os resultados. A saída esperada está no fim deste arquivo"
-		echo "** e no ftest_esperado.txt."
-		echo "*/"
+		echo "/* ftest: main de teste de $LIST $EX (saída esperada no fim do arquivo) */"
 		echo
 		inline_file "$src"
 	} > "$tmp/m1.c"
@@ -269,6 +276,13 @@ pull_func() {
 		esac
 	done
 
+	if [ "${PULL_COMPILE_ONLY:-0}" = "1" ]; then
+		place "$tmp/ftest_main.c" "ftest_main.c" && ok "ftest_main.c"
+		print_cmds "cc -Wall -Wextra -Werror -c ftest_main.c && echo OK" "rm -f ftest_main.o"
+		info "este exercício é só um header: o teste é ele compilar com os protótipos certos"
+		return 0
+	fi
+
 	# saída esperada: a mesma ftest_main.c compilada com a referência
 	if ! build_ref_with_main "$tmp/ftest_main.c" "$tmp/ref"; then
 		echo "${R}Erro interno: a main não compilou com a referência${N}"; cat "$tmp/ref.log"; exit 1
@@ -282,7 +296,7 @@ pull_func() {
 	fi
 	if [ -n "$FILTER" ]; then
 		"$EXD/$FILTER" < "$tmp/exp.txt" > "$tmp/exp.f" && mv "$tmp/exp.f" "$tmp/exp.txt"
-		note="Os endereços mudam a cada execução: o ftest_filtro.sh troca cada um por <base>+deslocamento."
+		note="Os endereços mudam a cada execução: o ftest_filtro.sh troca cada um pela distância (em hexa) até o primeiro endereço."
 	fi
 	{ cat "$tmp/ftest_main.c"; expected_comment "$tmp/exp.txt" "$note"; } > "$tmp/main_final.c"
 	place "$tmp/main_final.c" "ftest_main.c" && ok "ftest_main.c"

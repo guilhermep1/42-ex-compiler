@@ -1,37 +1,47 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "ft_list.h"
-#include "list_util.h"
 
-void	ft_sorted_list_merge(t_list **begin_list1, t_list *begin_list2, int (*cmp)());
+void	ft_sorted_list_merge(t_list **begin_list1, t_list *begin_list2,
+		int (*cmp)());
 
-static void	t(int n1, char **s1, int n2, char **s2)
+t_list	*new(void *data)
 {
-	t_list	*a;
-	t_list	*b;
+	t_list	*elem;
 
-	a = l_make(n1, s1);
-	b = l_make(n2, s2);
-	l_print(a);
-	printf(" + ");
-	l_print(b);
-	ft_sorted_list_merge(&a, b, l_cmp);
-	printf(" -> ");
-	l_print(a);
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
+void	print_list(t_list *list)
+{
+	while (list)
+	{
+		printf("%s ", (char *)list->data);
+		list = list->next;
+	}
 	printf("\n");
-	l_free(a);
+}
+
+int	cmp(void *a, void *b)
+{
+	return (strcmp(a, b));
 }
 
 int	main(void)
 {
-	char	*x[] = {"a", "c", "e", "g"};
-	char	*y[] = {"b", "d", "f", "h", "i"};
-	char	*z[] = {"0", "z"};
+	t_list	*list;
+	t_list	*list2;
 
-	t(4, x, 5, y);
-	t(5, y, 4, x);
-	t(4, x, 2, z);
-	t(0, x, 3, y);
-	t(3, x, 0, y);
-	t(0, x, 0, y);
-	t(2, x, 2, x);
+	list = new("a");
+	list->next = new("c");
+	list->next->next = new("e");
+	list2 = new("b");
+	list2->next = new("d");
+	ft_sorted_list_merge(&list, list2, &cmp);
+	print_list(list);
 	return (0);
 }

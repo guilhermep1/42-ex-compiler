@@ -1,26 +1,12 @@
-#include "tlib.h"
+#include <stdio.h>
 
 char	*ft_strcpy(char *dest, char *src);
 
-static void	t(char *src)
-{
-	char	dest[64];
-	char	*r;
-
-	memset(dest, 'X', sizeof(dest));
-	r = ft_strcpy(dest, src);
-	t_str(src);
-	printf(" -> dest=");
-	t_bytes(dest, strlen(src) + 3);
-	printf(" retorno==dest: %s\n", r == dest ? "sim" : "NAO");
-}
-
 int	main(void)
 {
-	t("Hello World");
-	t("");
-	t("a");
-	t("42 Sao Paulo\n");
-	t("antes\0depois");
+	char	dest[20];
+
+	printf("%s\n", ft_strcpy(dest, "Hello World"));
+	printf("%s\n", ft_strcpy(dest, ""));
 	return (0);
 }

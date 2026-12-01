@@ -1,19 +1,27 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 int	ft_list_size(t_list *begin_list);
 
+t_list	*new(void *data)
+{
+	t_list	*elem;
+
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
 int	main(void)
 {
-	char	*s[] = {"a", "b", "c", "d", "e"};
-	t_list	*l;
+	t_list	*list;
 
-	printf("vazia: %d\n", ft_list_size(NULL));
-	l = l_make(1, s);
-	printf("1 elemento: %d\n", ft_list_size(l));
-	l_free(l);
-	l = l_make(5, s);
-	printf("5 elementos: %d\n", ft_list_size(l));
-	l_free(l);
+	list = new("a");
+	list->next = new("b");
+	list->next->next = new("c");
+	printf("%d\n", ft_list_size(list));
+	printf("%d\n", ft_list_size(NULL));
 	return (0);
 }

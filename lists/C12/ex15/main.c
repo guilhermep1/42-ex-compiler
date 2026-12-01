@@ -1,29 +1,38 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 void	ft_list_reverse_fun(t_list *begin_list);
 
-static void	t(int n, char **s)
+t_list	*new(void *data)
 {
-	t_list	*l;
+	t_list	*elem;
 
-	l = l_make(n, s);
-	l_print(l);
-	ft_list_reverse_fun(l);
-	printf(" -> ");
-	l_print(l);
+	elem = malloc(sizeof(t_list));
+	elem->data = data;
+	elem->next = NULL;
+	return (elem);
+}
+
+void	print_list(t_list *list)
+{
+	while (list)
+	{
+		printf("%s ", (char *)list->data);
+		list = list->next;
+	}
 	printf("\n");
-	l_free(l);
 }
 
 int	main(void)
 {
-	char	*s[] = {"a", "b", "c", "d", "e"};
+	t_list	*list;
 
-	t(5, s);
-	t(4, s);
-	t(2, s);
-	t(1, s);
-	t(0, s);
+	list = new("a");
+	list->next = new("b");
+	list->next->next = new("c");
+	list->next->next->next = new("d");
+	ft_list_reverse_fun(list);
+	print_list(list);
 	return (0);
 }

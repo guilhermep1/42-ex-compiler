@@ -1,4 +1,4 @@
-#include "tlib.h"
+#include <stdio.h>
 
 void	ft_ultimate_ft(int *********nbr);
 
@@ -24,7 +24,6 @@ int	main(void)
 	p7 = &p6;
 	p8 = &p7;
 	ft_ultimate_ft(&p8);
-	printf("n = %d\n", n);
-	printf("ponteiros intactos: %s\n", (p1 == &n && p2 == &p1 && p8 == &p7) ? "sim" : "NAO");
+	printf("%d\n", n);
 	return (0);
 }

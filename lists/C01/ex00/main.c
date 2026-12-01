@@ -1,4 +1,4 @@
-#include "tlib.h"
+#include <stdio.h>
 
 void	ft_ft(int *nbr);
 
@@ -8,9 +8,6 @@ int	main(void)
 
 	n = 0;
 	ft_ft(&n);
-	printf("n = %d\n", n);
-	n = -2147483648;
-	ft_ft(&n);
-	printf("n = %d\n", n);
+	printf("%d\n", n);
 	return (0);
 }

@@ -1,20 +1,26 @@
+#include <stdio.h>
 #include "ft_list.h"
-#include "list_util.h"
 
 void	ft_list_push_back(t_list **begin_list, void *data);
 
+void	print_list(t_list *list)
+{
+	while (list)
+	{
+		printf("%s ", (char *)list->data);
+		list = list->next;
+	}
+	printf("\n");
+}
+
 int	main(void)
 {
-	t_list	*l;
+	t_list	*list;
 
-	l = NULL;
-	ft_list_push_back(&l, "a");
-	l_print(l);
-	printf("\n");
-	ft_list_push_back(&l, "b");
-	ft_list_push_back(&l, "c");
-	l_print(l);
-	printf("\n");
-	l_free(l);
+	list = NULL;
+	ft_list_push_back(&list, "a");
+	ft_list_push_back(&list, "b");
+	ft_list_push_back(&list, "c");
+	print_list(list);
 	return (0);
 }
